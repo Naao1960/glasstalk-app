@@ -483,6 +483,19 @@ const KEY_INFO = [
   ['anthropic', 'Anthropic', '訳す・助言する・写真を読む（Claude）'],
 ];
 let pendingPair = null;   // QR コードで読み取った、組にする相手（まだ確かめていない）
+let pendingKeys = null;   // QR コードで読み取った鍵（まだ登録していない）。画面には出さない。
+// QR コードの中身（#keys/…）を読む。形が合わなければ null。
+function readKeysLink(hash) {
+  const m = /^#keys\/([A-Za-z0-9_-]{10,2000})$/.exec(String(hash));
+  if (!m) return null;
+  try {
+    const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+    const obj = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+    const out = {};
+    for (const [id] of KEY_INFO) if (typeof obj[id] === 'string' && /^[\x21-\x7e]{10,300}$/.test(obj[id])) out[id] = obj[id];
+    return Object.keys(out).length ? out : null;
+  } catch (e) { return null; }
+}
 function settingsView() {
   let mic = null;
   let timer = null;
@@ -493,13 +506,17 @@ function settingsView() {
     show(`
       ${bar('設定', '#home')}
       <div class="body">
+        ${pendingKeys ? `<div class="card" id="keyask">
+          <b>QR コードから、鍵を読み取りました</b>
+          <p class="dim">入っている鍵：${KEY_INFO.filter(([id]) => pendingKeys[id]).map(([, name]) => name).join('・')}。自分のパソコンの画面に出した QR コードのときだけ、登録してください。同じ会社の鍵がすでにあれば、入れ替わります。</p>
+          <div class="row"><button class="btn small main" id="keygo">登録する</button><button class="btn small" id="keyno">やめる</button></div></div>` : ''}
         ${pendingPair ? `<div class="card" id="qrask">
           <b>QR コードを読み取りました</b>
           <p class="dim">パソコン（${esc(pendingPair.addr)}）と組にします。自分のパソコンの画面に出した QR コードのときだけ、進めてください。${pairing.get() ? 'いまの組は、解かれます。' : ''}</p>
           <div class="row"><button class="btn small main" id="qrgo">組にする</button><button class="btn small" id="qrno">やめる</button></div>
           <div id="qrmsg"></div></div>` : ''}
         <h2 class="sec">鍵（APIキー）</h2>
-        <p class="dim">鍵は、このブラウザの中にだけ保存します。登録したあとは、画面に出しません。送り先は、その鍵の会社だけです。</p>
+        <p class="dim">パソコンの GlassTalk の「鍵（APIキー）」で QR コードを出して、カメラで読み取ると、ここに入ります（下の欄に、じかに貼り付けてもかまいません）。鍵は、このブラウザの中にだけ保存します。登録したあとは、画面に出しません。送り先は、その鍵の会社だけです。</p>
         ${KEY_INFO.map(([id, name, use]) => `<div class="box"><b>${name}</b><small>${use}</small>${keys.has(id)
           ? `<div class="field"><span>●●●●●●●●</span><em>登録済み</em></div><div class="row"><button class="btn small" data-rekey="${id}">入れ直す</button><button class="btn small stop" data-delkey="${id}">消す</button></div>`
           : `<input class="text" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${name} の鍵を貼り付ける" data-key="${id}"><button class="btn small" data-savekey="${id}">登録する</button>`}</div>`).join('')}
@@ -547,6 +564,8 @@ function settingsView() {
       try { await pair(app.querySelector('#pcaddr').value, app.querySelector('#pccode').value); await syncNow(); draw(); }
       catch (e) { msg.innerHTML = `<div class="status warn"><i></i>${esc(e.message)}</div>`; }
     });
+    on('#keyno', 'click', () => { pendingKeys = null; draw(); });
+    on('#keygo', 'click', () => { for (const [id, v] of Object.entries(pendingKeys)) keys.set(id, v); pendingKeys = null; draw(); });
     on('#qrno', 'click', () => { pendingPair = null; draw(); });
     on('#qrgo', 'click', async () => {
       const msg = app.querySelector('#qrmsg'), p = pendingPair;
@@ -590,6 +609,10 @@ function settingsView() {
 // ================= 画面の切り替え =================
 function route() {
   // QR コードから開かれたとき。合言葉をアドレスの欄に残さないよう、すぐ設定の画面のアドレスに差し替える。
+  if (location.hash.startsWith('#keys/')) {
+    pendingKeys = readKeysLink(location.hash);
+    history.replaceState(null, '', location.pathname + location.search + '#settings');
+  }
   if (location.hash.startsWith('#pair/')) {
     pendingPair = readPairLink(location.hash);
     history.replaceState(null, '', location.pathname + location.search + '#settings');
