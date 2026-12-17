@@ -3,12 +3,13 @@
 //   - 最初に1回、パソコンに出る QR コードか、6 けたの番号で「組」にする。2台だけが知る合い鍵ができる。
 //   - 以後のやり取りは、合い鍵で暗号をかける。
 //   - そろえるもの：原稿、アドバイスのひな形（両方向）。写真と訳、同時通訳の履歴（スマホ → パソコン）。
-import { scripts, templates, photos, talks, gone, pairing, replaceAll } from '../store.js?v=20261217150413';
+import { scripts, templates, photos, talks, gone, pairing, replaceAll } from '../store.js?v=20261217151812';
 
 const te = new TextEncoder(), td = new TextDecoder();
 const b64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const baseOf = addr => { addr = String(addr).trim().replace(/\/+$/, ''); return /^https?:\/\//.test(addr) ? addr : 'http://' + addr; };
+// パソコンへは https でつなぐ。スマホの画面が https なので、http だとブラウザに止められる。
+const baseOf = addr => { addr = String(addr).trim().replace(/\/+$/, ''); return /^https?:\/\//.test(addr) ? addr : 'https://' + addr; };
 
 async function post(base, path, body) {
   let res;

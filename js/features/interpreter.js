@@ -4,10 +4,10 @@
 //   - 訳の声を出している間は、マイクの音を使わない（訳した声を、もう一度訳さないため）。
 // いまの形（パソコンでの試作）：マイクは1つ。日本語なら「自分」、それ以外なら「相手」とみなして、訳す向きを決める。
 //   正式な形（グラスのマイク＝自分、スマホのマイク＝相手）は、実機で音の出入口を確かめてから作る。
-import { Mic, Recorder, play, stopPlaying, toWav, audioContext } from '../parts/audio.js?v=20261217150413';
-import { SpeechGate, thresholdFor } from '../parts/gate.js?v=20261217150413';
-import { synthesize, transcribe, askClaude, LANGS, JA } from '../parts/vendors.js?v=20261217150413';
-import { settings } from '../store.js?v=20261217150413';
+import { Mic, Recorder, play, stopPlaying, toWav, audioContext } from '../parts/audio.js?v=20261217151812';
+import { SpeechGate, thresholdFor } from '../parts/gate.js?v=20261217151812';
+import { synthesize, transcribe, askClaude, LANGS, JA } from '../parts/vendors.js?v=20261217151812';
+import { settings } from '../store.js?v=20261217151812';
 
 const GAP_MS = 700;        // 声が止んでこの長さで「話し終えた」
 const MAX_UTTER_MS = 20000; // 1 区切りの長さの上限。これを超えたら、いったん区切って訳す

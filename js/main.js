@@ -1,17 +1,17 @@
 // 画面。どの画面を出すかは、アドレスの # のうしろで決める。
-import { settings, keys, scripts, templates, photos, talks, pairing, toPhrases, splitBySentence } from './store.js?v=20261217150413';
-import { Keeper } from './parts/keep.js?v=20261217150413';
-import { ICON } from './icons.js?v=20261217150413';
-import { Teleprompter } from './features/teleprompter.js?v=20261217150413';
-import { Mic, audioContext, play, stopPlaying, listDevices, canChooseOutput } from './parts/audio.js?v=20261217150413';
-import { thresholdFor } from './parts/gate.js?v=20261217150413';
-import { synthesize, VOICES, LANGS } from './parts/vendors.js?v=20261217150413';
-import { Interpreter } from './features/interpreter.js?v=20261217150413';
-import { LiveInterpreter } from './features/interpreter-live.js?v=20261217150413';
-import { Advisor, FREQ } from './features/advisor.js?v=20261217150413';
-import { prepareImage, translatePhoto, Speaker } from './features/photo.js?v=20261217150413';
-import { pair, unpair, syncNow, syncState, readPairLink } from './parts/sync.js?v=20261217150413';
-import { scanQR } from './parts/scan.js?v=20261217150413';
+import { settings, keys, scripts, templates, photos, talks, pairing, toPhrases, splitBySentence } from './store.js?v=20261217151812';
+import { Keeper } from './parts/keep.js?v=20261217151812';
+import { ICON } from './icons.js?v=20261217151812';
+import { Teleprompter } from './features/teleprompter.js?v=20261217151812';
+import { Mic, audioContext, play, stopPlaying, listDevices, canChooseOutput } from './parts/audio.js?v=20261217151812';
+import { thresholdFor } from './parts/gate.js?v=20261217151812';
+import { synthesize, VOICES, LANGS } from './parts/vendors.js?v=20261217151812';
+import { Interpreter } from './features/interpreter.js?v=20261217151812';
+import { LiveInterpreter } from './features/interpreter-live.js?v=20261217151812';
+import { Advisor, FREQ } from './features/advisor.js?v=20261217151812';
+import { prepareImage, translatePhoto, Speaker } from './features/photo.js?v=20261217151812';
+import { pair, unpair, syncNow, syncState, readPairLink } from './parts/sync.js?v=20261217151812';
+import { scanQR } from './parts/scan.js?v=20261217151812';
 
 const app = document.getElementById('app');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
