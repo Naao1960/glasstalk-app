@@ -35,7 +35,8 @@ async function unseal(k, env) {
 // QR コードの中身（#pair/アドレス/合言葉）を読む。形が合わなければ null。
 export function readPairLink(hash) {
   // 「#pair/……」だけでも、アドレス全体でもよい（カメラで読んだ文字を、そのまま渡せるように）
-  const m = /#pair\/([^/]+)\/([A-Za-z0-9_-]{16,64})$/.exec(String(hash).trim());
+  const m = /#pair\/([^/]+)\/([A-Za-z0-9_-]{16,64})$/.exec(String(hash).trim())
+    || /^GLASSTALK:PAIR:([^:]+):([A-Za-z0-9_-]{16,64})$/.exec(String(hash).trim());
   if (!m) return null;
   let addr;
   try { addr = decodeURIComponent(m[1]); } catch (e) { return null; }

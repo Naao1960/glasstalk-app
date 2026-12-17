@@ -144,47 +144,66 @@ function rsCorrect(msg, ecLen) {
 
 // ---- 白黒に分ける（明るさの並び → 0/1 の並び。1 が黒） ----
 // 場所ごとに明るさの平均を出して分けるので、光のむらがあっても大丈夫。
-function binarizeLocal(gray, w, h) {
-  const B = 8;                                    // 8×8 画素を 1 かたまりにする
+// B は「かたまり」の一辺の画素数。1 ます分より大きくないと、ます目の中にかたまりが
+// すっぽり入ってしまい、中が真っ黒なのか真っ白なのか分からなくなる。
+// カメラに近づけると 1 ますが 30 画素をこえることもあるので、B を変えて何度か試す。
+function binarizeLocal(gray, w, h, B) {
   const bw = Math.ceil(w / B), bh = Math.ceil(h / B);
+  // どの画素が どのかたまりに入るかを、先に表にしておく（割り算をくり返さないため）
+  const bxOf = new Int32Array(w);
+  for (let x = 0; x < w; x++) bxOf[x] = (x / B) | 0;
+
+  // かたまりごとの 合計・いちばん暗い値・いちばん明るい値を、上の行から順に数える
+  const sum = new Float64Array(bw * bh), cnt = new Int32Array(bw * bh);
+  const mn = new Uint8Array(bw * bh).fill(255), mx = new Uint8Array(bw * bh);
+  for (let y = 0; y < h; y++) {
+    const base = ((y / B) | 0) * bw, row = y * w;
+    for (let x = 0; x < w; x++) {
+      const k = base + bxOf[x], v = gray[row + x];
+      sum[k] += v; cnt[k]++;
+      if (v < mn[k]) mn[k] = v;
+      if (v > mx[k]) mx[k] = v;
+    }
+  }
+  // かたまりごとの「白黒の境目」を決める
   const avg = new Float32Array(bw * bh);
   for (let by = 0; by < bh; by++) {
     for (let bx = 0; bx < bw; bx++) {
-      let sum = 0, min = 255, max = 0, n = 0;
-      const y1 = Math.min(h, by * B + B), x1 = Math.min(w, bx * B + B);
-      for (let y = by * B; y < y1; y++) {
-        for (let x = bx * B; x < x1; x++) {
-          const v = gray[y * w + x];
-          sum += v; n++;
-          if (v < min) min = v;
-          if (v > max) max = v;
-        }
-      }
-      let a = n ? sum / n : 128;
-      if (max - min <= 24) {
+      const k = by * bw + bx;
+      let a = cnt[k] ? sum[k] / cnt[k] : 128;
+      if (mx[k] - mn[k] <= 24) {
         // 中が真っ白か真っ黒のかたまり。まわりに合わせて決める。
-        a = min / 2;
+        a = mn[k] / 2;
         if (by > 0 && bx > 0) {
-          const near = (avg[(by - 1) * bw + bx] + 2 * avg[by * bw + bx - 1] + avg[(by - 1) * bw + bx - 1]) / 4;
-          if (min < near) a = near;
+          const near = (avg[k - bw] + 2 * avg[k - 1] + avg[k - bw - 1]) / 4;
+          if (mn[k] < near) a = near;
         }
       }
-      avg[by * bw + bx] = a;
+      avg[k] = a;
     }
   }
   // となりのかたまりもまぜて、なめらかな境目にする
-  const out = new Uint8Array(w * h);
+  const th = new Float32Array(bw * bh);
   for (let by = 0; by < bh; by++) {
     for (let bx = 0; bx < bw; bx++) {
       let s = 0, c = 0;
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-        const yy = by + dy, xx = bx + dx;
-        if (yy >= 0 && yy < bh && xx >= 0 && xx < bw) { s += avg[yy * bw + xx]; c++; }
+      for (let dy = -2; dy <= 2; dy++) {
+        const yy = by + dy;
+        if (yy < 0 || yy >= bh) continue;
+        for (let dx = -2; dx <= 2; dx++) {
+          const xx = bx + dx;
+          if (xx < 0 || xx >= bw) continue;
+          s += avg[yy * bw + xx]; c++;
+        }
       }
-      const th = s / c;
-      const y1 = Math.min(h, by * B + B), x1 = Math.min(w, bx * B + B);
-      for (let y = by * B; y < y1; y++) for (let x = bx * B; x < x1; x++) out[y * w + x] = gray[y * w + x] < th ? 1 : 0;
+      th[by * bw + bx] = s / c;
     }
+  }
+  // 1 画素ずつ、白か黒かを決める
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const base = ((y / B) | 0) * bw, row = y * w;
+    for (let x = 0; x < w; x++) out[row + x] = gray[row + x] < th[base + bxOf[x]] ? 1 : 0;
   }
   return out;
 }
@@ -294,8 +313,10 @@ function findFinders(bits, w, h) {
     found.push({ x: cx, y: cy, m, n: 1 });
   };
 
+  // 目印は たて 7 ます分あるので、大きな絵では 1 行おきに見ても見落とさない（その分だけ速い）
+  const step = Math.min(w, h) >= 600 ? 2 : 1;
   const st = [0, 0, 0, 0, 0];
-  for (let y = 0; y < h; y++) {
+  for (let y = 0; y < h; y += step) {
     st[0] = st[1] = st[2] = st[3] = st[4] = 0;
     let s = 0;
     for (let x = 0; x < w; x++) {
@@ -329,29 +350,8 @@ function orderFinders(a, b, c) {
   return cross > 0 ? { tl, tr: p, bl: q } : { tl, tr: q, bl: p };
 }
 
-// 候補がたくさんあるとき、いちばん「正方形らしい」三つ組を選ぶ
-function pickBestTriple(cands) {
-  const list = cands.slice().sort((a, b) => b.n - a.n).slice(0, 8);
-  if (list.length < 3) return null;
-  let best = null, bestScore = Infinity;
-  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) for (let k = j + 1; k < list.length; k++) {
-    const t = orderFinders(list[i], list[j], list[k]);
-    const d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
-    const d1 = d(t.tl, t.tr), d2 = d(t.tl, t.bl), hyp = d(t.tr, t.bl);
-    if (d1 < 1 || d2 < 1) continue;
-    const ms = (t.tl.m + t.tr.m + t.bl.m) / 3;
-    if (d1 < ms * 8 || d2 < ms * 8) continue;                 // 近すぎるのは目印ではない
-    const sq = Math.abs(hyp - Math.hypot(d1, d2)) / hyp;      // 直角らしさ
-    const ev = Math.abs(d1 - d2) / Math.max(d1, d2);          // 2 辺の長さのそろい
-    const mv = (Math.abs(t.tl.m - ms) + Math.abs(t.tr.m - ms) + Math.abs(t.bl.m - ms)) / (3 * ms);
-    const nn = t.tl.n + t.tr.n + t.bl.n;                      // 何回見つかったか（多いほど確か）
-    const score = sq * 2 + ev * 2 + mv + 2 / nn;
-    if (score < bestScore) { bestScore = score; best = t; }
-  }
-  return bestScore < 0.8 ? best : null;
-}
-
-// いくつかの三つ組を、よさそうな順に返す（一番よいものが外れでも、次を試せるように）
+// 三つ組（左上・右上・左下の組み合わせ）を、よさそうな順に返す。
+// 一番よいものが外れでも、次を試せるようにしておく。
 function rankTriples(cands, max) {
   const list = cands.slice().sort((a, b) => b.n - a.n).slice(0, 9);
   const out = [];
@@ -660,16 +660,32 @@ function parseBits(data, ver) {
   return got ? text : null;
 }
 
+// 時計模様（6 行目と 6 列目）が、白黒 1 ますおきになっているか。
+// 少しの汚れは見のがすが、ます目の取り方がずれていれば、ここで分かる。
+function timingOk(m, size) {
+  let ok = 0, all = 0;
+  for (let i = 8; i < size - 8; i++) {
+    const want = i % 2 === 0 ? 1 : 0;
+    if (m[6][i] === want) ok++;
+    if (m[i][6] === want) ok++;
+    all += 2;
+  }
+  return all === 0 || ok / all >= 0.85;
+}
+
 // ます目（0/1 の二次元）から文字を取り出す。読めなければ null。
 function decodeMatrix(m, size) {
   if (size < 21 || size > 97 || (size - 17) % 4 !== 0) return null;
   const ver = (size - 17) / 4;
   if (ver < 1 || ver > 20) return null;
+  // 「時計模様」（白黒が 1 ますおきにならぶ列と行）を見て、ます目の取り方が合っているか先に確かめる。
+  // ここで外れを落としておくと、むだな誤り訂正をしないですむ（とても速くなる）。
+  if (!timingOk(m, size)) return null;
   const fixed = functionMap(size, ver);
 
-  // 形式情報を読む。読めないときは、8 通りのかぶせ模様を総当たりする。
+  // 形式情報を読む。読めないときだけ、8 通りのかぶせ模様を総当たりする。
   const cands = readFormats(m, size).map(f => ({ ec: f.data >> 3, mask: f.data & 7 }));
-  for (let k = 0; k < 8; k++) if (!cands.some(c => c.mask === k && c.ec === 0)) cands.push({ ec: 0, mask: k });
+  if (!cands.length) for (let k = 0; k < 8; k++) cands.push({ ec: 0, mask: k });
 
   for (const c of cands) {
     const table = BLOCKS_BY_EC[c.ec][ver];
@@ -703,14 +719,17 @@ function finderCorners(bits, w, h, f) {
   const x0 = Math.max(0, Math.floor(f.x - 8 * m)), x1 = Math.min(w, Math.ceil(f.x + 8 * m));
   const y0 = Math.max(0, Math.floor(f.y - 8 * m)), y1 = Math.min(h, Math.ceil(f.y + 8 * m));
   const limit = Math.ceil(80 * m * m);
-  const seen = new Set();
-  const stack = [[cx, y]];
-  seen.add(y * w + cx);
-  let best = [null, null, null, null];
-  let bv = [Infinity, -Infinity, -Infinity, Infinity];   // min(x+y), max(x-y), max(x+y), min(x-y)
+  const gen = markGen(w * h);
+  const stack = new Int32Array(Math.min(w * h, limit + 8));
+  let top = 0;
+  stack[top++] = y * w + cx;
+  MARK[y * w + cx] = gen;
+  const best = [null, null, null, null];
+  const bv = [Infinity, -Infinity, -Infinity, Infinity];   // min(x+y), max(x-y), max(x+y), min(x-y)
   let count = 0;
-  while (stack.length) {
-    const [px, py] = stack.pop();
+  while (top > 0) {
+    const k0 = stack[--top];
+    const py = (k0 / w) | 0, px = k0 - py * w;
     count++;
     if (count > limit) return null;           // 大きすぎる＝ほかの黒とくっついている
     const s = px + py, d = px - py;
@@ -718,15 +737,17 @@ function finderCorners(bits, w, h, f) {
     if (d > bv[1]) { bv[1] = d; best[1] = [px, py]; }
     if (s > bv[2]) { bv[2] = s; best[2] = [px, py]; }
     if (d < bv[3]) { bv[3] = d; best[3] = [px, py]; }
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = px + dx, ny = py + dy;
+    for (let i = 0; i < 4; i++) {
+      const nx = px + (i === 0 ? 1 : i === 1 ? -1 : 0), ny = py + (i === 2 ? 1 : i === 3 ? -1 : 0);
       if (nx < x0 || nx >= x1 || ny < y0 || ny >= y1) {
         if (dark(nx, ny)) return null;    // さがす はんい からはみ出す＝外わくではない
         continue;
       }
       const k = ny * w + nx;
-      if (seen.has(k) || !dark(nx, ny)) continue;
-      seen.add(k); stack.push([nx, ny]);
+      if (MARK[k] === gen || bits[k] !== 1) continue;
+      MARK[k] = gen;
+      if (top >= stack.length) return null;
+      stack[top++] = k;
     }
   }
   if (count < 8 * m) return null;
@@ -735,6 +756,13 @@ function finderCorners(bits, w, h, f) {
     const vx = px - f.x, vy = py - f.y, len = Math.hypot(vx, vy) || 1;
     return [px + 0.5 * vx / len, py + 0.5 * vy / len];
   });
+}
+
+// つながりをたどるときの「もう見た印」。毎回 配列を作り直さずに、番号で分ける。
+let MARK = null, MARK_GEN = 0;
+function markGen(n) {
+  if (!MARK || MARK.length < n) { MARK = new Int32Array(n); MARK_GEN = 0; }
+  return ++MARK_GEN;
 }
 
 // 点の組から、ゆがみの式（ホモグラフィ）を最小二乗で出す
@@ -928,9 +956,18 @@ export function readQR(gray, width, height) {
   try {
     const w = width | 0, h = height | 0;
     if (!gray || w < 21 || h < 21 || gray.length < w * h) return null;
-    // まず場所ごとの明るさで分ける。だめなら、絵ぜんたいで 1 つの境目に分けてもう一度。
-    for (const bits of [binarizeLocal(gray, w, h), binarizeGlobal(gray, w, h)]) {
-      const text = tryBits(bits, w, h);
+    // 白黒の分け方を、何通りか試す。
+    //  ① 細かいかたまり（8 画素）… QR が小さく写っているとき、光のむらに強い
+    //  ② 大きいかたまり … QR を大きく写したとき（カメラを近づけたとき）に要る
+    //  ③ 絵ぜんたいで 1 つの境目（大津の方法）… 最後の予備
+    const big = Math.max(16, Math.round(Math.min(w, h) / 20));
+    const ways = [
+      () => binarizeLocal(gray, w, h, 8),
+      () => binarizeLocal(gray, w, h, big),
+      () => binarizeGlobal(gray, w, h),
+    ];
+    for (const make of ways) {
+      const text = tryBits(make(), w, h);
       if (text !== null) return text;
     }
     return null;

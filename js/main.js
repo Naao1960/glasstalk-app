@@ -508,7 +508,7 @@ function looksEmpty() {
   catch (e) { return false; }
 }
 function readKeysLink(hash) {
-  const m = /#keys\/([A-Za-z0-9_-]{10,2000})$/.exec(String(hash).trim());
+  const m = /(?:#keys\/|^GLASSTALK:KEYS:)([A-Za-z0-9_-]{10,2000})$/.exec(String(hash).trim());
   if (!m) return null;
   try {
     const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
