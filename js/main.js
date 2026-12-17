@@ -1,17 +1,17 @@
 // 画面。どの画面を出すかは、アドレスの # のうしろで決める。
-import { settings, keys, scripts, templates, photos, talks, pairing, toPhrases, splitBySentence } from './store.js?v=20261217165518';
-import { Keeper } from './parts/keep.js?v=20261217165518';
-import { ICON } from './icons.js?v=20261217165518';
-import { Teleprompter } from './features/teleprompter.js?v=20261217165518';
-import { Mic, audioContext, play, stopPlaying, listDevices, canChooseOutput } from './parts/audio.js?v=20261217165518';
-import { thresholdFor } from './parts/gate.js?v=20261217165518';
-import { synthesize, VOICES, LANGS } from './parts/vendors.js?v=20261217165518';
-import { Interpreter } from './features/interpreter.js?v=20261217165518';
-import { LiveInterpreter } from './features/interpreter-live.js?v=20261217165518';
-import { Advisor, FREQ } from './features/advisor.js?v=20261217165518';
-import { prepareImage, translatePhoto, Speaker } from './features/photo.js?v=20261217165518';
-import { pair, unpair, syncNow, syncState, readPairLink } from './parts/sync.js?v=20261217165518';
-import { scanQR } from './parts/scan.js?v=20261217165518';
+import { settings, keys, scripts, templates, photos, talks, pairing, toPhrases, splitBySentence } from './store.js?v=20261217172220';
+import { Keeper } from './parts/keep.js?v=20261217172220';
+import { ICON } from './icons.js?v=20261217172220';
+import { Teleprompter } from './features/teleprompter.js?v=20261217172220';
+import { Mic, audioContext, play, stopPlaying, listDevices, canChooseOutput } from './parts/audio.js?v=20261217172220';
+import { thresholdFor } from './parts/gate.js?v=20261217172220';
+import { synthesize, VOICES, LANGS } from './parts/vendors.js?v=20261217172220';
+import { Interpreter } from './features/interpreter.js?v=20261217172220';
+import { LiveInterpreter } from './features/interpreter-live.js?v=20261217172220';
+import { Advisor, FREQ } from './features/advisor.js?v=20261217172220';
+import { prepareImage, translatePhoto, Speaker } from './features/photo.js?v=20261217172220';
+import { pair, unpair, syncNow, syncState, readPairLink } from './parts/sync.js?v=20261217172220';
+import { scanQR } from './parts/scan.js?v=20261217172220';
 
 const app = document.getElementById('app');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -534,7 +534,6 @@ function readTextPart(s) {
     return { done: true, kind: o.k, title: String(o.t || '名前なし').slice(0, 60), body: o.b.slice(0, 20000) };
   } catch (e) { return null; }
 }
-let pendingKeysLink = '';   // 読み取った鍵のリンク。ほかのブラウザで開いてしまったとき、コピーして渡すため
 let justPaired = false;   // いま組になったばかり（はっきり知らせるため）
 let pendingPair = null;   // QR コードで読み取った、組にする相手（まだ確かめていない）
 let pendingKeys = null;   // QR コードで読み取った鍵（まだ登録していない）。画面には出さない。
@@ -542,10 +541,6 @@ let pendingKeys = null;   // QR コードで読み取った鍵（まだ登録し
 // QR コードのアドレスから、鍵を取り出す。「#keys/……」だけでも、アドレス全体でもよい。
 // （カメラが GlassTalk とは別のブラウザで開いてしまったとき、アドレスを貼り付けて入れるため）
 // この画面に、これまで使ってきた跡があるか。無ければ、いつもの GlassTalk ではない（別のブラウザで開いた）。
-function looksEmpty() {
-  try { return !localStorage.getItem('gt.settings') && !localStorage.getItem('gt.scripts') && !localStorage.getItem('gt.keys') && !localStorage.getItem('gt.pairing'); }
-  catch (e) { return false; }
-}
 function readKeysLink(hash) {
   const m = /(?:#keys\/|^GLASSTALK:KEYS:)([A-Za-z0-9_-]{10,2000})$/.exec(String(hash).trim());
   if (!m) return null;
@@ -564,87 +559,85 @@ function settingsView() {
   const draw = async () => {
     const s = settings.all();
     const dev = await listDevices();
+    const miss = KEY_INFO.filter(([id]) => !keys.has(id)).map(([, name]) => name);
     const named = d => d.label || '（名前は、マイクを許可すると出ます）';
     show(`
       ${bar('設定', '#home')}
       <div class="body">
-        ${pendingKeys && looksEmpty() ? `<div class="card" id="keyask">
-          <b>ここは、いつもの GlassTalk ではありません</b>
-          <p class="dim">この画面には、これまでの設定も原稿も入っていません。iPhone のカメラが、別のブラウザで開いたためです。ここで登録しても、いつもの GlassTalk には入りません。<br><b>下のボタンを押して、いつもの GlassTalk に移してください。</b>
-          <button class="btn main" id="keycopy">リンクをコピーする</button>
-          <div id="copymsg"></div>
-          <small>このあと、ホーム画面の GlassTalk のアイコン（黒い画面）を開いて、「⚙ 設定」→「QR コードが、別のところで開いてしまったとき」に貼り付けてください。</small>
-          <details><summary>それでも、ここに登録する</summary><button class="btn small" id="keygo">登録する</button></details></div>`
-        : pendingKeys ? `<div class="card" id="keyask">
-          <b>QR コードから、鍵を読み取りました</b>
-          <p class="dim">入っている鍵：${KEY_INFO.filter(([id]) => pendingKeys[id]).map(([, name]) => name).join('・')}。自分のパソコンの画面に出した QR コードのときだけ、登録してください。同じ会社の鍵がすでにあれば、入れ替わります。</p>
+
+        ${pendingKeys ? `<div class="card" id="keyask">
+          <b>鍵を読み取りました</b>
+          <p class="dim">${KEY_INFO.filter(([id]) => pendingKeys[id]).map(([, name]) => name).join('・')}</p>
           <div class="row"><button class="btn small main" id="keygo">登録する</button><button class="btn small" id="keyno">やめる</button></div>
-          <small>ここが、いつも使っている GlassTalk でなければ（色がちがう、原稿が無いなど）、下を押してリンクをコピーし、いつもの GlassTalk の「設定」→「QR コードが、別のところで開いてしまったとき」に貼り付けてください。</small>
-          <button class="btn small ghost" id="keycopy">リンクをコピーする</button>
-          <div id="copymsg"></div></div>` : ''}
+          </div>` : ''}
+
         ${justPaired && pairing.get() ? `<div class="card ok">
           <b>パソコンと組になりました</b>
-          <p class="dim">${esc(pairing.get().addr.replace(/^https?:\/\//, ''))}　パソコンで書いた原稿とひな形が、ここに届きます。</p>
+          <p class="dim">${esc(pairing.get().addr.replace(/^https?:[/][/]/, ''))}　パソコンで書いた原稿とひな形が、ここに届きます。</p>
           <div class="row"><button class="btn small" id="paidok">わかった</button></div></div>` : ''}
+
         ${pendingText ? `<div class="card" id="textask">
           <b>${pendingText.kind === 'scripts' ? '原稿' : 'ひな形'}を読み取りました</b>
           <p class="dim">「${esc(pendingText.title)}」　${pendingText.body.split('\n').filter(l => l.trim()).length} 行</p>
           <div class="row"><button class="btn small main" id="textgo">保存する</button><button class="btn small" id="textno">やめる</button></div></div>` : ''}
+
         ${pendingPair ? `<div class="card" id="qrask">
-          <b>QR コードを読み取りました</b>
-          <p class="dim">パソコン（${esc(pendingPair.addr)}）と組にします。自分のパソコンの画面に出した QR コードのときだけ、進めてください。${pairing.get() ? 'いまの組は、解かれます。' : ''}</p>
+          <b>パソコンの QR コードを読み取りました</b>
+          <p class="dim">${esc(pendingPair.addr)} と組にします。</p>
           <div class="row"><button class="btn small main" id="qrgo">組にする</button><button class="btn small" id="qrno">やめる</button></div>
           <div id="qrmsg"></div></div>` : ''}
-        <h2 class="sec">QR コードを読み取る</h2>
-        <p class="dim">パソコンの GlassTalk に出した QR コードを、ここから読み取ります。鍵も、パソコンと組にするのも、これ1つでできます。iPhone の「カメラ」アプリではなく、<b>この画面から</b>読み取ってください。</p>
-        <button class="btn main" id="scango">カメラで読み取る</button>
-        <div id="scanmsg"></div>
 
-        <h2 class="sec">鍵（APIキー）</h2>
-        <p class="dim">パソコンの GlassTalk の「鍵（APIキー）」で QR コードを出して、カメラで読み取ると、ここに入ります（下の欄に、じかに貼り付けてもかまいません）。鍵は、このブラウザの中にだけ保存します。登録したあとは、画面に出しません。送り先は、その鍵の会社だけです。</p>
-        ${KEY_INFO.map(([id, name, use]) => `<div class="box"><b>${name}</b><small>${use}</small>${keys.has(id)
-          ? `<div class="field"><span>●●●●●●●●</span><em>登録済み</em></div><div class="row"><button class="btn small" data-rekey="${id}">入れ直す</button><button class="btn small stop" data-delkey="${id}">消す</button></div>`
-          : `<input class="text" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${name} の鍵を貼り付ける" data-key="${id}"><button class="btn small" data-savekey="${id}">登録する</button>`}</div>`).join('')}
+        <div class="hero">
+          <button class="btn main big-btn" id="scango">カメラで QR コードを読み取る</button>
+          <p class="dim">パソコンの GlassTalk が出す QR コードを、ここから読み取ります。鍵も、原稿も、組にするのも、すべてこの1つです。</p>
+          <div id="scanmsg"></div>
+        </div>
 
-        <details class="box"><summary>QR コードが、別のところで開いてしまったとき</summary>
-          <small>iPhone のカメラは、QR コードを GlassTalk ではないブラウザで開くことがあります。そのときは、開いた画面の<b>アドレスをコピー</b>して、ここに貼り付けてください。鍵が、この GlassTalk に入ります。</small>
-          <textarea class="text" id="keypaste" rows="3" autocapitalize="off" spellcheck="false" placeholder="https://naao1960.github.io/glasstalk-app/#keys/……"></textarea>
-          <button class="btn small" id="keypastego">貼り付けた鍵を読み取る</button>
-          <div id="pastemsg"></div>
-        </details>
+        <h2 class="sec">いまの状態</h2>
+        <div class="stat">
+          <div class="st ${miss.length ? 'ng' : 'ok'}"><b>鍵</b><span>${miss.length ? 'あと ' + miss.join('・') : '3つとも入っています'}</span></div>
+          <div class="st ${pairing.get() ? 'ok' : 'off'}"><b>パソコン</b><span>${pairing.get() ? esc(pairing.get().addr.replace(/^https?:[/][/]/, '')) : '組になっていません'}</span></div>
+          <div class="st ${pairing.get() && pairing.get().lastOk ? 'ok' : 'off'}"><b>同期</b><span>${pairing.get() ? (pairing.get().lastOk ? dateTime(pairing.get().lastOk) : 'まだです') : '—'}</span></div>
+        </div>
+        ${syncState.busy ? '<div class="status live"><i></i>同期しています…</div>' : ''}
+        ${syncState.error ? `<div class="status warn"><i></i>${esc(syncState.error)}</div>` : ''}
+        ${pairing.get() ? `<div class="row"><button class="btn small" id="syncnow" ${syncState.busy ? 'disabled' : ''}>いますぐ同期する</button><button class="btn small stop" id="unpair">組を解く</button></div>` : ''}
 
-        <h2 class="sec">パソコンと同期</h2>
-        ${pairing.get() ? `
-          <div class="field"><span>組にしたパソコン</span><em>${esc(pairing.get().addr.replace(/^https?:\/\//, ''))}</em></div>
-          <p class="dim">${pairing.get().lastOk ? '最後の同期：' + dateTime(pairing.get().lastOk) : 'まだ同期していません。'}　原稿とひな形をそろえ、写真と訳をパソコンへ送ります。</p>
-          ${syncState.busy ? '<div class="status live"><i></i>同期しています…</div>' : ''}
-          ${syncState.error ? `<div class="status warn"><i></i>${esc(syncState.error)}</div>` : ''}
-          <div class="row"><button class="btn small" id="syncnow" ${syncState.busy ? 'disabled' : ''}>いますぐ同期する</button><button class="btn small stop" id="unpair">組を解く</button></div>` : `
-          <p class="dim">パソコンの GlassTalk で「スマホと組にする」を開くと、アドレスと 6 けたの番号が出ます。それを入れてください。</p>
-          <input class="text" id="pcaddr" autocapitalize="off" spellcheck="false" placeholder="パソコンのアドレス（例：192.168.1.10:5630）">
-          <input class="text" id="pccode" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="6 けたの番号">
-          <button class="btn small" id="pairgo">組にする</button>
-          <div id="pairmsg"></div>`}
+        <h2 class="sec">音</h2>
+        <div class="box">
+          <div class="field"><span>マイク</span><select id="micId"><option value="">ブラウザに任せる</option>${dev.mics.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === s.micId ? 'selected' : ''}>${esc(named(d))}</option>`).join('')}</select></div>
+          ${canChooseOutput() ? `<div class="field"><span>自分の耳（グラス）</span><select id="outId"><option value="">ブラウザに任せる</option>${dev.outs.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === s.outId ? 'selected' : ''}>${esc(named(d))}</option>`).join('')}</select></div>
+          <div class="field"><span>相手に聞かせる先</span><select id="outId2"><option value="">ブラウザに任せる</option>${dev.outs.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === s.outId2 ? 'selected' : ''}>${esc(named(d))}</option>`).join('')}</select></div>
+          <p class="dim">同時通訳では、相手の言葉の訳が「自分の耳」から、自分の言葉の訳が「相手に聞かせる先」から出ます。</p>`
+          : '<p class="dim">この端末では、声を出す先を選べません（iPhone・iPad）。音はすべて同じ出口から出ます。パソコンの Chrome なら選べます。</p>'}
+          <p class="label">マイクの感度　<small>周りがうるさい所では「にぶい」に</small></p>
+          <div class="seg" data-set="sens">${[[1, 'にぶい'], [2, 'ふつう'], [3, 'するどい']].map(([v, l]) => `<button data-v="${v}" class="${s.sens === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+          <div class="field"><span>読み上げの声</span><select id="voice">${VOICES.map(v => `<option value="${v.id}" ${v.id === s.voice ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></div>
+          <div class="row"><button class="btn small" id="mictest">${mic ? 'マイクをやめる' : 'マイクを試す'}</button><button class="btn small" id="voicetest">声を試す</button></div>
+          ${mic ? '<div class="meter"><i id="lv"></i><u id="th"></u></div><p class="dim">話すと帯が伸びます。赤い線を越えた音を「声」とみなします。</p>' : ''}
+          <div id="micmsg"></div>
+          <div id="voicemsg"></div>
+        </div>
 
         <h2 class="sec">画面の色</h2>
         <div class="seg" id="theme">${[['light', 'ライト'], ['dark', 'ダーク'], ['auto', '端末に合わせる']].map(([v, l]) => `<button data-v="${v}" class="${s.theme === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-        <p class="dim">ダークは、黒い地に黄色の、OSIRU と同じ色です。変わるのは色だけです。</p>
 
-        <h2 class="sec">音</h2>
-        <div class="field"><span>マイク</span><select id="micId"><option value="">ブラウザに任せる</option>${dev.mics.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === s.micId ? 'selected' : ''}>${esc(named(d))}</option>`).join('')}</select></div>
-        ${canChooseOutput() ? `<div class="field"><span>声を出す先</span><select id="outId"><option value="">ブラウザに任せる</option>${dev.outs.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === s.outId ? 'selected' : ''}>${esc(named(d))}</option>`).join('')}</select></div>`
-          : '<p class="dim">このブラウザでは、声を出す先を選べません。端末の設定（Bluetooth）で選んでください。</p>'}
-        ${canChooseOutput() ? `<div class="field"><span>相手への声を出す先</span><select id="outId2"><option value="">ブラウザに任せる</option>${dev.outs.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === s.outId2 ? 'selected' : ''}>${esc(named(d))}</option>`).join('')}</select></div><p class="dim">「声を出す先」は自分の耳（グラス）。「相手への声を出す先」は、同時通訳で相手に聞かせるスピーカーです。</p>` : ''}
-        <p class="label">マイクの感度（周りがうるさい所では「にぶい」に）</p>
-        <div class="seg" data-set="sens">${[[1, 'にぶい'], [2, 'ふつう'], [3, 'するどい']].map(([v, l]) => `<button data-v="${v}" class="${s.sens === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-        <button class="btn" id="mictest">${mic ? 'マイクを試すのをやめる' : 'マイクを試す'}</button>
-        ${mic ? '<div class="meter"><i id="lv"></i><u id="th"></u></div><p class="dim">話すと、緑の帯が伸びます。赤い線を越えた音を「声」とみなします。</p>' : ''}
-        <div id="micmsg"></div>
-
-        <h2 class="sec">声</h2>
-        <div class="field"><span>読み上げの声</span><select id="voice">${VOICES.map(v => `<option value="${v.id}" ${v.id === s.voice ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></div>
-        <button class="btn" id="voicetest">声を試す</button>
-        <div id="voicemsg"></div>
+        <h2 class="sec">こまかいこと</h2>
+        <details class="box"><summary>鍵を手で入れる</summary>
+          <p class="dim">ふつうは、上の「カメラで QR コードを読み取る」で入ります。パソコンの Chrome で GlassTalk を使うときは、カメラが使えないので、パソコンの鍵の画面で「文字で写す」を押し、ここに貼り付けてください。</p>
+          <textarea class="text" id="keypaste" rows="3" autocapitalize="off" spellcheck="false" placeholder="GLASSTALK:KEYS:…"></textarea>
+          <button class="btn small" id="keypastego">貼り付けた鍵を入れる</button>
+          <div id="pastemsg"></div>
+          ${KEY_INFO.map(([id, name, use]) => `<div class="field"><span>${name}<small>　${use}</small></span>${keys.has(id)
+            ? `<button class="btn small" data-rekey="${id}">消す</button>` : '<em>未登録</em>'}</div>`).join('')}
+        </details>
+        ${pairing.get() ? '' : `<details class="box"><summary>パソコンと、手で組にする</summary>
+          <p class="dim">ふつうは、上のカメラで読み取ります。読み取れないときだけ、パソコンの「スマホと組にする」に出るアドレスと 6 けたの番号を入れてください。</p>
+          <input class="text" id="pcaddr" autocapitalize="off" spellcheck="false" placeholder="パソコンのアドレス（例：192.168.1.10:5631）">
+          <input class="text" id="pccode" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="6 けたの番号">
+          <button class="btn small" id="pairgo">組にする</button>
+          <div id="pairmsg"></div>
+        </details>`}
       </div>`);
     bindSegs();
     on('#theme button', 'click', ev => { settings.set('theme', ev.currentTarget.dataset.v); applyTheme(); draw(); });
@@ -659,7 +652,7 @@ function settingsView() {
         if (more) {
           // ここから先は、読み終わり
           stopScan = null;
-          if (k) { pendingKeys = k; pendingKeysLink = text; }
+          if (k) { pendingKeys = k; }
           else if (q) { pendingPair = q; }
           else if (t && t.done) { pendingText = { kind: t.kind, title: t.title, body: t.body }; }
           else return 'GlassTalk の QR コードではありません。別のものに向けてください。';
@@ -677,11 +670,6 @@ function settingsView() {
     });
     on('#textno', 'click', () => { pendingText = null; draw(); });
     on('#paidok', 'click', () => { justPaired = false; draw(); });
-    on('#keycopy', 'click', async () => {
-      const msg = app.querySelector('#copymsg');
-      try { await navigator.clipboard.writeText(pendingKeysLink); msg.innerHTML = '<div class="status"><i></i>コピーしました。いつもの GlassTalk を開いて、貼り付けてください。</div>'; }
-      catch (e) { msg.innerHTML = '<div class="status warn"><i></i>コピーできませんでした。もう一度押してみてください。</div>'; }
-    });
     on('#keypastego', 'click', () => {
       const el = app.querySelector('#keypaste'), msg = app.querySelector('#pastemsg');
       const got = readKeysLink(el.value);
@@ -749,7 +737,6 @@ function route() {
   // QR コードから開かれたとき。合言葉をアドレスの欄に残さないよう、すぐ設定の画面のアドレスに差し替える。
   if (location.hash.startsWith('#keys/')) {
     pendingKeys = readKeysLink(location.hash);
-    pendingKeysLink = pendingKeys ? location.href : '';
     history.replaceState(null, '', location.pathname + location.search + '#settings');
   }
   if (location.hash.startsWith('#pair/')) {

@@ -3,9 +3,12 @@
 //   1. 鍵を使って、短い時間だけ使える合い札（client secret）をもらう。
 //   2. その合い札で、OpenAI と直接つなぐ（WebSocket）。こちらのサーバーは通らない。
 //   3. 音は 24kHz・モノラルの PCM16 を送る。話し終えたら「ここまで」と知らせる（commit）。
+// 2026-12-18、OpenAI の資料と照合した。送る形（client_secrets の中身・session.update の形・
+//   wss://…?intent=transcription・できごとの名前・モデル名 gpt-live-transcribe）は、資料どおり。
+//   ただし資料の「ブラウザから WebSocket」の例は model= のほうで、intent=transcription の例はない。
 // 注意：このつなぎ方は、本物の鍵ではまだ確かめていない。資料に「ブラウザから文字起こしの合い札でつなげる」との明記は無い。
-import { keys } from '../store.js?v=20261217165518';
-import { VendorError, MODELS } from './vendors.js?v=20261217165518';
+import { keys } from '../store.js?v=20261217172220';
+import { VendorError, MODELS } from './vendors.js?v=20261217172220';
 
 const WS_URL = 'wss://api.openai.com/v1/realtime?intent=transcription';
 const SECRET_URL = 'https://api.openai.com/v1/realtime/client_secrets';
@@ -24,7 +27,7 @@ export class LiveTranscriber {
   }
 
   _sessionAudio() {
-    return { input: { format: { type: 'audio/pcm', rate: 24000 }, transcription: { model: MODELS.sttLive, languages: this.languages }, turn_detection: null } };
+    return { input: { format: { type: 'audio/pcm', rate: 24000 }, transcription: { model: MODELS.sttLive, languages: this.languages, delay: 'low' }, turn_detection: null } };
   }
 
   async open() {

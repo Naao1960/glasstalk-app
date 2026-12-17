@@ -5,10 +5,10 @@
 //   - 会話の中身は保存しない。止めたら消える。画面にも出さない。出すのは助言だけ。
 //   - Claude の答えは、ほとんどの場合「なし」。言う価値があるときだけ言う。
 //   - 人が話している最中には出さない。続けて出さない。
-import { Mic, Recorder, play, stopPlaying, toWav, audioContext } from '../parts/audio.js?v=20261217165518';
-import { SpeechGate, thresholdFor } from '../parts/gate.js?v=20261217165518';
-import { synthesize, transcribe, askClaude } from '../parts/vendors.js?v=20261217165518';
-import { settings } from '../store.js?v=20261217165518';
+import { Mic, Recorder, play, stopPlaying, toWav, audioContext } from '../parts/audio.js?v=20261217172220';
+import { SpeechGate, thresholdFor } from '../parts/gate.js?v=20261217172220';
+import { synthesize, transcribe, askClaude } from '../parts/vendors.js?v=20261217172220';
+import { settings } from '../store.js?v=20261217172220';
 
 const GAP_MS = 700;
 const MAX_UTTER_MS = 30000;

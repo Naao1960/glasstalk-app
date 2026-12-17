@@ -164,3 +164,23 @@ details.box summary{cursor:pointer}
 .duo .ln{font-size:19px;line-height:1.55;padding:9px 11px;border-radius:9px;background:var(--soft);word-break:break-word}
 .duo .ln.me{background:var(--accent-soft)}
 @media (min-width:700px){ .duo{min-height:58vh} .duo .ln{font-size:23px} }
+
+/* 設定：いちばん大事なことを、いちばん上に大きく */
+.hero{margin:14px 0 18px;text-align:center}
+.hero .big-btn{width:100%;padding:18px;font-size:18px;font-weight:700}
+.hero .dim{margin:10px 2px 0;text-align:left}
+
+/* いまの状態：鍵・パソコン・同期を、ひと目で */
+.stat{display:flex;flex-direction:column;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:8px 0 14px}
+.stat .st{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 13px;background:var(--paper)}
+.stat .st b{font-size:14px;font-weight:700;flex:0 0 auto}
+.stat .st span{font-size:14px;color:var(--sub);text-align:right;word-break:break-all}
+.stat .st.ok span{color:#1f9d6b}
+.stat .st.ng span{color:#c2410c;font-weight:700}
+.stat .st.off span{color:var(--sub)}
+:root[data-theme="dark"] .stat .st.ok span{color:#38d39f}
+:root[data-theme="dark"] .stat .st.ng span{color:#ff9d6c}
+
+/* こまかいことは、たたんでおく */
+details.box>summary{cursor:pointer;font-weight:700;padding:4px 0}
+details.box[open]>summary{margin-bottom:10px;border-bottom:1px solid var(--line);padding-bottom:9px}
