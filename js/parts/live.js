@@ -4,8 +4,8 @@
 //   2. その合い札で、OpenAI と直接つなぐ（WebSocket）。こちらのサーバーは通らない。
 //   3. 音は 24kHz・モノラルの PCM16 を送る。話し終えたら「ここまで」と知らせる（commit）。
 // 注意：このつなぎ方は、本物の鍵ではまだ確かめていない。資料に「ブラウザから文字起こしの合い札でつなげる」との明記は無い。
-import { keys } from '../store.js?v=20261217161317';
-import { VendorError, MODELS } from './vendors.js?v=20261217161317';
+import { keys } from '../store.js?v=20261217161915';
+import { VendorError, MODELS } from './vendors.js?v=20261217161915';
 
 const WS_URL = 'wss://api.openai.com/v1/realtime?intent=transcription';
 const SECRET_URL = 'https://api.openai.com/v1/realtime/client_secrets';

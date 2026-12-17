@@ -1,13 +1,39 @@
 // 共通の部品「聞く」と「話す」。音の出入口。
 // いまはブラウザが選んだマイクとスピーカーを使う。グラスは Bluetooth のヘッドセットとしてつなぐ。
-import { settings } from '../store.js?v=20261217161317';
+import { settings } from '../store.js?v=20261217161915';
 
 let ctx = null;
+let lastTime = -1, lastWall = 0;   // 前に使ったときの時計。外の時間が進んだのに進んでいなければ、音は死んでいる。
+
+// iPhone では、電話・通話アプリ・ほかの音が割り込むと、音の土台が止まる。
+// 止まったまま「動いている」ふりをすることもあり、そのときは音が出ないのに文字だけ進む。
+// そこで、使うたびに生きているか確かめ、死んでいれば作り直す。
+function newCtx() { return new (window.AudioContext || window.webkitAudioContext)(); }
 
 // 音を扱う土台。必ず、ボタンを押した流れの中で最初の1回を呼ぶ（ブラウザの決まり）。
 export async function audioContext(sink) {
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-  if (ctx.state === 'suspended') await ctx.resume();
+  if (!ctx) { ctx = newCtx(); lastTime = -1; }
+  if (ctx.state !== 'running') { try { await ctx.resume(); } catch (e) { /* あとで作り直す */ } }
+  // まだ動かない、または時計が進んでいない（＝鳴らない）なら、作り直す。
+  const waited = Date.now() - lastWall;
+  const stuck = ctx.state !== 'running' || (lastTime >= 0 && waited > 300 && ctx.currentTime <= lastTime);
+  if (stuck) {
+    try { await ctx.close(); } catch (e) { /* もう閉じている */ }
+    ctx = newCtx(); lastTime = -1;
+    try { await ctx.resume(); } catch (e) { /* 押した流れの外だと、ここで止まる */ }
+  }
+  lastTime = ctx.currentTime; lastWall = Date.now();
+  // Bluetooth のグラスにつなぎ替わる間、はじめの声が切れてしまう。
+  // そこで土台を作ったあと一度だけ、聞こえない音を 0.4 秒流して、道を開けておく。
+  if (!ctx.__warm) {
+    ctx.__warm = true;
+    try {
+      const q = ctx.createBufferSource();
+      q.buffer = ctx.createBuffer(1, Math.max(1, Math.round(ctx.sampleRate * 0.4)), ctx.sampleRate);
+      q.connect(ctx.destination); q.start();
+      await new Promise(r => setTimeout(r, 450));
+    } catch (e) { /* 鳴らせなくても先へ */ }
+  }
   // 声を出す先。sink を渡さなければ、設定の「声を出す先」（自分の耳＝グラス）。
   const out = sink === undefined ? settings.get('outId') : sink;
   if (typeof ctx.setSinkId === 'function' && (ctx.sinkId || '') !== (out || '')) {
@@ -22,7 +48,7 @@ let playing = null;
 // 声のデータ（AudioBuffer）を鳴らす。鳴り終えたら resolve(true)。止められたら resolve(false)。
 export async function play(buffer, sink) {
   stopPlaying();
-  const c = await audioContext(sink);
+  let c = await audioContext(sink);
   return new Promise(resolve => {
     const src = c.createBufferSource();
     src.buffer = buffer;

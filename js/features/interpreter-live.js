@@ -4,12 +4,12 @@
 //   - 訳し終えた部分は言い直さない。続きで補う。
 // いまの形（パソコンでの試作）：マイクは1つ。訳の声が出ている間もマイクは聞き続けるので、
 //   訳の声がマイクに入らないよう、イヤホンかグラスで聞くこと（スピーカーで鳴らすと、訳の声をまた訳してしまう）。
-import { Mic, play, stopPlaying, audioContext } from '../parts/audio.js?v=20261217161317';
-import { SpeechGate, thresholdFor } from '../parts/gate.js?v=20261217161317';
-import { synthesize, askClaude, LANGS, JA } from '../parts/vendors.js?v=20261217161317';
-import { LiveTranscriber, toPcm16 } from '../parts/live.js?v=20261217161317';
-import { isJapanese, takeSentences } from './interpreter.js?v=20261217161317';
-import { settings } from '../store.js?v=20261217161317';
+import { Mic, play, stopPlaying, audioContext } from '../parts/audio.js?v=20261217161915';
+import { SpeechGate, thresholdFor } from '../parts/gate.js?v=20261217161915';
+import { synthesize, askClaude, LANGS, JA } from '../parts/vendors.js?v=20261217161915';
+import { LiveTranscriber, toPcm16 } from '../parts/live.js?v=20261217161915';
+import { isJapanese, takeSentences } from './interpreter.js?v=20261217161915';
+import { settings } from '../store.js?v=20261217161915';
 
 const GAP_MS = 700;          // 声が止んでこの長さで「話し終えた」
 const MAX_UTTER_MS = 30000;  // 1 区切りの長さの上限
