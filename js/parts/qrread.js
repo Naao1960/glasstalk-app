@@ -344,10 +344,34 @@ function pickBestTriple(cands) {
     const sq = Math.abs(hyp - Math.hypot(d1, d2)) / hyp;      // 直角らしさ
     const ev = Math.abs(d1 - d2) / Math.max(d1, d2);          // 2 辺の長さのそろい
     const mv = (Math.abs(t.tl.m - ms) + Math.abs(t.tr.m - ms) + Math.abs(t.bl.m - ms)) / (3 * ms);
-    const score = sq * 2 + ev * 2 + mv;
+    const nn = t.tl.n + t.tr.n + t.bl.n;                      // 何回見つかったか（多いほど確か）
+    const score = sq * 2 + ev * 2 + mv + 2 / nn;
     if (score < bestScore) { bestScore = score; best = t; }
   }
-  return bestScore < 0.6 ? best : null;
+  return bestScore < 0.8 ? best : null;
+}
+
+// いくつかの三つ組を、よさそうな順に返す（一番よいものが外れでも、次を試せるように）
+function rankTriples(cands, max) {
+  const list = cands.slice().sort((a, b) => b.n - a.n).slice(0, 9);
+  const out = [];
+  if (list.length < 3) return out;
+  const d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) for (let k = j + 1; k < list.length; k++) {
+    const t = orderFinders(list[i], list[j], list[k]);
+    const d1 = d(t.tl, t.tr), d2 = d(t.tl, t.bl), hyp = d(t.tr, t.bl);
+    if (d1 < 1 || d2 < 1) continue;
+    const ms = (t.tl.m + t.tr.m + t.bl.m) / 3;
+    if (d1 < ms * 8 || d2 < ms * 8) continue;
+    const sq = Math.abs(hyp - Math.hypot(d1, d2)) / hyp;
+    const ev = Math.abs(d1 - d2) / Math.max(d1, d2);
+    const mv = (Math.abs(t.tl.m - ms) + Math.abs(t.tr.m - ms) + Math.abs(t.bl.m - ms)) / (3 * ms);
+    const nn = t.tl.n + t.tr.n + t.bl.n;
+    const score = sq * 2 + ev * 2 + mv + 2 / nn;
+    if (score < 0.8) out.push({ t, score });
+  }
+  out.sort((a, b) => a.score - b.score);
+  return out.slice(0, max).map(o => o.t);
 }
 
 // ---- 位置合わせの小さな四角（アライメント）をさがす ----
@@ -773,14 +797,35 @@ function cornerPairs(corners, want, toGrid) {
 
 // 一つの白黒の絵から、読んでみる
 function tryBits(bits, w, h) {
-  const cands = findFinders(bits, w, h);
+  let cands = findFinders(bits, w, h);
   if (cands.length < 3) return null;
-  const t3 = pickBestTriple(cands);
-  if (!t3) return null;
+  // 外わく（7×7 の黒いわく）の形になっているものだけを残す。まちがいの候補がへる。
+  const solid = [];
+  for (const f of cands.slice().sort((a, b) => b.n - a.n).slice(0, 20)) {
+    const c = finderCorners(bits, w, h, f);
+    if (!c) continue;
+    let side = 0;
+    for (let i = 0; i < 4; i++) side += Math.hypot(c[i][0] - c[(i + 1) % 4][0], c[i][1] - c[(i + 1) % 4][1]) / 4;
+    const mm = side / 7;
+    if (mm < f.m * 0.55 || mm > f.m * 1.7) continue;
+    f.corners = c;
+    solid.push(f);
+  }
+  if (solid.length >= 3) cands = solid;
+
+  for (const t3 of rankTriples(cands, 4)) {
+    const text = tryTriple(bits, w, h, t3);
+    if (text !== null) return text;
+  }
+  return null;
+}
+
+function tryTriple(bits, w, h, t3) {
   const { tl, tr, bl } = t3;
 
   // 目印の外わくの四すみ（うまく取れないこともある）
-  const blobs = [finderCorners(bits, w, h, tl), finderCorners(bits, w, h, tr), finderCorners(bits, w, h, bl)];
+  const blobs = [tl.corners || finderCorners(bits, w, h, tl), tr.corners || finderCorners(bits, w, h, tr),
+    bl.corners || finderCorners(bits, w, h, bl)];
 
   // ます 1 つ分の大きさ。外わくの四すみが取れていれば、そちらが正しい
   //（行をなぞって測るやり方は、絵が 45 度ほど傾くと大きめに出てしまう）。
