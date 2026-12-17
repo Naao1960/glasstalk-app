@@ -1,17 +1,17 @@
 // 画面。どの画面を出すかは、アドレスの # のうしろで決める。
-import { settings, keys, scripts, templates, photos, talks, pairing, toPhrases, splitBySentence } from './store.js?v=20261217161915';
-import { Keeper } from './parts/keep.js?v=20261217161915';
-import { ICON } from './icons.js?v=20261217161915';
-import { Teleprompter } from './features/teleprompter.js?v=20261217161915';
-import { Mic, audioContext, play, stopPlaying, listDevices, canChooseOutput } from './parts/audio.js?v=20261217161915';
-import { thresholdFor } from './parts/gate.js?v=20261217161915';
-import { synthesize, VOICES, LANGS } from './parts/vendors.js?v=20261217161915';
-import { Interpreter } from './features/interpreter.js?v=20261217161915';
-import { LiveInterpreter } from './features/interpreter-live.js?v=20261217161915';
-import { Advisor, FREQ } from './features/advisor.js?v=20261217161915';
-import { prepareImage, translatePhoto, Speaker } from './features/photo.js?v=20261217161915';
-import { pair, unpair, syncNow, syncState, readPairLink } from './parts/sync.js?v=20261217161915';
-import { scanQR } from './parts/scan.js?v=20261217161915';
+import { settings, keys, scripts, templates, photos, talks, pairing, toPhrases, splitBySentence } from './store.js?v=20261217162403';
+import { Keeper } from './parts/keep.js?v=20261217162403';
+import { ICON } from './icons.js?v=20261217162403';
+import { Teleprompter } from './features/teleprompter.js?v=20261217162403';
+import { Mic, audioContext, play, stopPlaying, listDevices, canChooseOutput } from './parts/audio.js?v=20261217162403';
+import { thresholdFor } from './parts/gate.js?v=20261217162403';
+import { synthesize, VOICES, LANGS } from './parts/vendors.js?v=20261217162403';
+import { Interpreter } from './features/interpreter.js?v=20261217162403';
+import { LiveInterpreter } from './features/interpreter-live.js?v=20261217162403';
+import { Advisor, FREQ } from './features/advisor.js?v=20261217162403';
+import { prepareImage, translatePhoto, Speaker } from './features/photo.js?v=20261217162403';
+import { pair, unpair, syncNow, syncState, readPairLink } from './parts/sync.js?v=20261217162403';
+import { scanQR } from './parts/scan.js?v=20261217162403';
 
 const app = document.getElementById('app');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -772,3 +772,7 @@ const quietSync = async () => {
 };
 quietSync();
 setInterval(quietSync, 60000);
+// 画面に戻ってきたときも、すぐ同期する。
+// パソコンで書いた原稿が「出てこない」のは、たいてい同期がまだのため。
+document.addEventListener("visibilitychange", () => { if (!document.hidden) quietSync(); });
+window.addEventListener("focus", () => quietSync());
