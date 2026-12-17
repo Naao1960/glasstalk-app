@@ -366,32 +366,37 @@ function findAlignment(bits, w, h, cx0, cy0, win, m) {
     if (order.length > (y1 - y0)) break;
   }
   for (const y of order) {
-    // 行の中の「黒・白・黒」が、どれも 1 ます分くらいの所をさがす
-    let x = x0;
-    while (x < x1) {
-      while (x < x1 && !dark(x, y)) x++;
-      const a0 = x; while (x < x1 && dark(x, y)) x++;
-      const a1 = x; while (x < x1 && !dark(x, y)) x++;
-      const a2 = x; while (x < x1 && dark(x, y)) x++;
-      const a3 = x;
-      if (a3 >= x1 && a3 - a2 === 0) break;
-      const r1 = a1 - a0, r2 = a2 - a1, r3 = a3 - a2;
-      if (r1 >= lo && r1 <= hi && r2 >= lo && r2 <= hi && r3 >= lo && r3 <= hi) {
-        const cx = (a1 + a2) / 2;
-        const cy = alignCenterY(dark, h, Math.round(cx), y, lo, hi);
-        if (cy !== null) {
-          const dd = Math.hypot(cx - cx0, cy - cy0);
-          if (dd < bestD) { bestD = dd; best = { x: cx, y: cy }; }
-        }
-      }
-      x = a2;                                   // 少し戻して、重なりも見る
-      if (x <= a0) break;
+    // 行の中の「白・黒・白」が、どれも 1 ます分くらいの所（＝まん中の黒います）をさがす
+    const runs = rowRuns(dark, x0, x1, y);
+    for (let i = 0; i + 2 < runs.length; i++) {
+      const a = runs[i], b = runs[i + 1], c = runs[i + 2];
+      if (a.dark || !b.dark || c.dark) continue;
+      if (b.len < lo || b.len > hi) continue;
+      if (a.len < lo * 0.7 || c.len < lo * 0.7) continue;
+      const cx = (b.x0 + b.x1) / 2;
+      const cy = alignCenterY(dark, h, Math.round(cx), y, lo, hi);
+      if (cy === null) continue;
+      if (!looksLikeAlignment(dark, cx, cy, m)) continue;
+      const dd = Math.hypot(cx - cx0, cy - cy0);
+      if (dd < bestD) { bestD = dd; best = { x: cx, y: cy }; }
     }
   }
   return best;
 }
 
-// たての向きで、まん中の白のます（アライメントの中心）の y を確かめる
+// 1 行を、黒と白のつらなりに分ける
+function rowRuns(dark, x0, x1, y) {
+  const runs = [];
+  let x = x0;
+  while (x < x1) {
+    const d = dark(x, y), s = x;
+    while (x < x1 && dark(x, y) === d) x++;
+    runs.push({ dark: d, x0: s, x1: x, len: x - s });
+  }
+  return runs;
+}
+
+// たての向きで、まん中の黒います（アライメントの中心）の y を確かめる
 function alignCenterY(dark, h, cx, y, lo, hi) {
   if (!dark(cx, y)) return null;
   let top = y; while (top - 1 >= 0 && dark(cx, top - 1)) top--;
@@ -400,8 +405,18 @@ function alignCenterY(dark, h, cx, y, lo, hi) {
   if (run < lo || run > hi) return null;
   let up = 0; let t = top - 1; while (t >= 0 && !dark(cx, t) && up <= hi) { up++; t--; }
   let dn = 0; let b = bot + 1; while (b < h && !dark(cx, b) && dn <= hi) { dn++; b++; }
-  if (up < lo || dn < lo) return null;
+  if (up < lo * 0.7 || dn < lo * 0.7) return null;
   return (top + bot + 1) / 2;
+}
+
+// 5×5 のアライメント模様らしいか（まん中が黒、その外が白、さらに外が黒）を見る
+function looksLikeAlignment(dark, cx, cy, m) {
+  const px = (dx, dy) => dark(Math.round(cx + dx * m), Math.round(cy + dy * m));
+  if (!px(0, 0)) return false;
+  let ok = 0;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!px(dx, dy)) ok++;      // 内がわの白
+  for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, -2], [2, -2], [-2, 2]]) if (px(dx, dy)) ok++;   // 外がわの黒
+  return ok >= 10;
 }
 
 // ---- 遠近の変換（四角 → 四角） ----
@@ -648,6 +663,114 @@ function decodeMatrix(m, size) {
   return null;
 }
 
+// ---- 目印の「外わくの四すみ」を取り出す ----
+// 外わく（7×7 の黒いわく）は、まわりが白で切れているので、つながりをたどれば取り出せる。
+// 四すみが分かると、ゆがんだ絵でも、ます目の場所をきちんと決められる。
+function finderCorners(bits, w, h, f) {
+  const dark = makeDark(bits, w, h);
+  const m = f.m;
+  const cx = Math.round(f.x);
+  let y = Math.round(f.y);
+  if (!dark(cx, y)) return null;
+  while (y >= 0 && dark(cx, y)) y--;          // まん中の黒い四角をぬける
+  while (y >= 0 && !dark(cx, y)) y--;         // 白いわをぬける
+  if (y < 0 || !dark(cx, y)) return null;     // ここが外わくの上の辺
+
+  const x0 = Math.max(0, Math.floor(f.x - 8 * m)), x1 = Math.min(w, Math.ceil(f.x + 8 * m));
+  const y0 = Math.max(0, Math.floor(f.y - 8 * m)), y1 = Math.min(h, Math.ceil(f.y + 8 * m));
+  const limit = Math.ceil(80 * m * m);
+  const seen = new Set();
+  const stack = [[cx, y]];
+  seen.add(y * w + cx);
+  let best = [null, null, null, null];
+  let bv = [Infinity, -Infinity, -Infinity, Infinity];   // min(x+y), max(x-y), max(x+y), min(x-y)
+  let count = 0;
+  while (stack.length) {
+    const [px, py] = stack.pop();
+    count++;
+    if (count > limit) return null;           // 大きすぎる＝ほかの黒とくっついている
+    const s = px + py, d = px - py;
+    if (s < bv[0]) { bv[0] = s; best[0] = [px, py]; }
+    if (d > bv[1]) { bv[1] = d; best[1] = [px, py]; }
+    if (s > bv[2]) { bv[2] = s; best[2] = [px, py]; }
+    if (d < bv[3]) { bv[3] = d; best[3] = [px, py]; }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = px + dx, ny = py + dy;
+      if (nx < x0 || nx >= x1 || ny < y0 || ny >= y1) {
+        if (dark(nx, ny)) return null;    // さがす はんい からはみ出す＝外わくではない
+        continue;
+      }
+      const k = ny * w + nx;
+      if (seen.has(k) || !dark(nx, ny)) continue;
+      seen.add(k); stack.push([nx, ny]);
+    }
+  }
+  if (count < 8 * m) return null;
+  // 画素の中心より、ほんの少し外がわが本当のふち。半画素だけ外へずらす。
+  return best.map(([px, py]) => {
+    const vx = px - f.x, vy = py - f.y, len = Math.hypot(vx, vy) || 1;
+    return [px + 0.5 * vx / len, py + 0.5 * vy / len];
+  });
+}
+
+// 点の組から、ゆがみの式（ホモグラフィ）を最小二乗で出す
+function fitHomography(pairs) {
+  if (pairs.length < 4) return null;
+  const M = Array.from({ length: 8 }, () => new Float64Array(9));
+  const addRow = (row, rhs) => {
+    for (let i = 0; i < 8; i++) { for (let j = 0; j < 8; j++) M[i][j] += row[i] * row[j]; M[i][8] += row[i] * rhs; }
+  };
+  for (const p of pairs) {
+    addRow([p.X, p.Y, 1, 0, 0, 0, -p.X * p.u, -p.Y * p.u], p.u);
+    addRow([0, 0, 0, p.X, p.Y, 1, -p.X * p.v, -p.Y * p.v], p.v);
+  }
+  for (let c = 0; c < 8; c++) {
+    let piv = c;
+    for (let r = c + 1; r < 8; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+    if (Math.abs(M[piv][c]) < 1e-12) return null;
+    const t = M[c]; M[c] = M[piv]; M[piv] = t;
+    for (let r = 0; r < 8; r++) {
+      if (r === c) continue;
+      const fct = M[r][c] / M[c][c];
+      for (let j = c; j < 9; j++) M[r][j] -= fct * M[c][j];
+    }
+  }
+  const hs = [];
+  for (let i = 0; i < 8; i++) { const v = M[i][8] / M[i][i]; if (!isFinite(v)) return null; hs.push(v); }
+  return [hs[0], hs[1], hs[2], hs[3], hs[4], hs[5], hs[6], hs[7], 1];
+}
+
+// 三つの目印の中心から、ざっくり「絵の点 → ます目の場所」に直す式を作る
+function roughToGrid(tl, tr, bl, dim) {
+  const ax = (tr.x - tl.x) / (dim - 7), ay = (tr.y - tl.y) / (dim - 7);
+  const bx = (bl.x - tl.x) / (dim - 7), by = (bl.y - tl.y) / (dim - 7);
+  const det = ax * by - ay * bx;
+  if (!det) return null;
+  return (px, py) => {
+    const dx = px - tl.x, dy = py - tl.y;
+    return [3.5 + (dx * by - dy * bx) / det, 3.5 + (ax * dy - ay * dx) / det];
+  };
+}
+
+// 目印の四すみを、ます目のどの角かに結びつける
+function cornerPairs(corners, want, toGrid) {
+  const used = new Set();
+  const out = [];
+  for (const [px, py] of corners) {
+    const g = toGrid(px, py);
+    let bi = -1, bd = Infinity;
+    for (let i = 0; i < 4; i++) {
+      if (used.has(i)) continue;
+      const d = Math.hypot(g[0] - want[i][0], g[1] - want[i][1]);
+      if (d < bd) { bd = d; bi = i; }
+    }
+    if (bi < 0 || bd > 4) return null;        // どの角か決められない
+    used.add(bi);
+    out.push({ X: want[bi][0], Y: want[bi][1], u: px, v: py });
+  }
+  return out.length === 4 ? out : null;
+}
+
 // 一つの白黒の絵から、読んでみる
 function tryBits(bits, w, h) {
   const cands = findFinders(bits, w, h);
@@ -656,56 +779,94 @@ function tryBits(bits, w, h) {
   if (!t3) return null;
   const { tl, tr, bl } = t3;
 
-  const ms = (tl.m + tr.m + bl.m) / 3;
+  // 目印の外わくの四すみ（うまく取れないこともある）
+  const blobs = [finderCorners(bits, w, h, tl), finderCorners(bits, w, h, tr), finderCorners(bits, w, h, bl)];
+
+  // ます 1 つ分の大きさ。外わくの四すみが取れていれば、そちらが正しい
+  //（行をなぞって測るやり方は、絵が 45 度ほど傾くと大きめに出てしまう）。
+  let ms = (tl.m + tr.m + bl.m) / 3;
+  const sides = [];
+  for (const b of blobs) {
+    if (!b) continue;
+    for (let i = 0; i < 4; i++) sides.push(Math.hypot(b[i][0] - b[(i + 1) % 4][0], b[i][1] - b[(i + 1) % 4][1]) / 7);
+  }
+  if (sides.length >= 8) { sides.sort((a, b) => a - b); ms = sides[sides.length >> 1]; }
   if (ms <= 0) return null;
+
   const d1 = Math.hypot(tr.x - tl.x, tr.y - tl.y);
   const d2 = Math.hypot(bl.x - tl.x, bl.y - tl.y);
-  let dim = Math.round((d1 / ms + d2 / ms) / 2) + 7;
-  switch (dim & 3) {
-    case 0: dim++; break;
-    case 2: dim--; break;
-    case 3: return null;
-  }
-  // ます目の数は、ずれることがある。近い値も試す。
-  const dims = [dim, dim + 4, dim - 4, dim + 8, dim - 8].filter(d => d >= 21 && d <= 97);
+  const base = Math.round((d1 / ms + d2 / ms) / 2) + 7;
+
+  // ます目の数は、ずれることがある。近い値も、近い順に試す。
+  const dims = [];
+  for (let d = 21; d <= 97; d += 4) if (Math.abs(d - base) <= 10) dims.push(d);
+  dims.sort((a, b) => Math.abs(a - base) - Math.abs(b - base));
+  if (!dims.length) return null;
 
   for (const d of dims) {
     const ver = (d - 17) / 4;
     if (ver < 1 || ver > 20) continue;
     const far = d - 3.5;
-    let quadSrc, quadDst;
+    const mod = (d1 / (d - 7) + d2 / (d - 7)) / 2;      // ます 1 つ分の大きさ（この d のとき）
+    const forms = [];
 
-    // 位置合わせの小さな四角をさがす（1 型にはない）
-    let ap = null;
+    // ① 目印の四すみ（12 点）から、最小二乗でゆがみの式を出す
+    const toGrid = roughToGrid(tl, tr, bl, d);
+    let pairs = null;
+    if (toGrid && blobs.every(b => b)) {
+      const wants = [
+        [[0, 0], [7, 0], [7, 7], [0, 7]],
+        [[d - 7, 0], [d, 0], [d, 7], [d - 7, 7]],
+        [[0, d - 7], [7, d - 7], [7, d], [0, d]],
+      ];
+      pairs = [];
+      for (let i = 0; i < 3; i++) {
+        const p = cornerPairs(blobs[i], wants[i], toGrid);
+        if (!p) { pairs = null; break; }
+        pairs.push(...p);
+      }
+    }
+    if (pairs) {
+      const t = fitHomography(pairs);
+      if (t) {
+        forms.push(t);
+        // 位置合わせの小さな四角が見つかれば、それも入れて出し直す（遠近に強くなる）
+        if (ver >= 2) {
+          const al = ALIGN[ver], a = al[al.length - 1] + 0.5;
+          const p = applyT(t, a, a);
+          if (p) {
+            const ap = findAlignment(bits, w, h, p[0], p[1], mod * 3, mod);
+            if (ap) {
+              const t2 = fitHomography(pairs.concat([{ X: a, Y: a, u: ap.x, v: ap.y }]));
+              if (t2) forms.unshift(t2);
+            }
+          }
+        }
+      }
+    }
+
+    // ② 目印の中心と、位置合わせの四角（あれば）の 4 点から出す、昔ながらのやり方
+    let ap2 = null;
     if (ver >= 2) {
       const corr = 1 - 3 / (d - 7);
       const brx = tr.x - tl.x + bl.x, bry = tr.y - tl.y + bl.y;
       const ex = tl.x + corr * (brx - tl.x), ey = tl.y + corr * (bry - tl.y);
-      const m2 = (d1 / (d - 7) + d2 / (d - 7)) / 2;      // ます 1 つ分の大きさ（この d のとき）
-      ap = findAlignment(bits, w, h, ex, ey, m2 * 4, m2) || findAlignment(bits, w, h, ex, ey, m2 * 8, m2);
+      ap2 = findAlignment(bits, w, h, ex, ey, mod * 4, mod) || findAlignment(bits, w, h, ex, ey, mod * 8, mod);
     }
-    if (ap) {
-      quadSrc = [3.5, 3.5, far, 3.5, d - 6.5, d - 6.5, 3.5, far];
-      quadDst = [tl.x, tl.y, tr.x, tr.y, ap.x, ap.y, bl.x, bl.y];
-    } else {
-      quadSrc = [3.5, 3.5, far, 3.5, far, far, 3.5, far];
-      quadDst = [tl.x, tl.y, tr.x, tr.y, tr.x - tl.x + bl.x, tr.y - tl.y + bl.y, bl.x, bl.y];
+    if (ap2) {
+      const t = quadToQuad([3.5, 3.5, far, 3.5, d - 6.5, d - 6.5, 3.5, far],
+        [tl.x, tl.y, tr.x, tr.y, ap2.x, ap2.y, bl.x, bl.y]);
+      if (t) forms.push(t);
     }
-    const t = quadToQuad(quadSrc, quadDst);
-    if (!t) continue;
-    const m = sampleGrid(bits, w, h, t, d);
-    if (!m) continue;
-    const text = decodeMatrix(m, d);
-    if (text !== null) return text;
+    const t3form = quadToQuad([3.5, 3.5, far, 3.5, far, far, 3.5, far],
+      [tl.x, tl.y, tr.x, tr.y, tr.x - tl.x + bl.x, tr.y - tl.y + bl.y, bl.x, bl.y]);
+    if (t3form) forms.push(t3form);
 
-    // 位置合わせを使った形がうまくいかないときは、四隅だけの形でもう一度
-    if (ap) {
-      const t2 = quadToQuad([3.5, 3.5, far, 3.5, far, far, 3.5, far],
-        [tl.x, tl.y, tr.x, tr.y, tr.x - tl.x + bl.x, tr.y - tl.y + bl.y, bl.x, bl.y]);
-      if (t2) {
-        const m2 = sampleGrid(bits, w, h, t2, d);
-        if (m2) { const s = decodeMatrix(m2, d); if (s !== null) return s; }
-      }
+    for (const t of forms) {
+      const m = sampleGrid(bits, w, h, t, d);
+      if (!m) continue;
+      const text = decodeMatrix(m, d);
+      if (text !== null) return text;
     }
   }
   return null;

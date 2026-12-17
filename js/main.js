@@ -37,7 +37,8 @@ function home() {
   show(`
     ${bar('GlassTalk', '', '<button class="ic" data-go="#settings">⚙ 設定</button>')}
     <div class="body">
-      ${missing.length ? `<div class="status warn"><i></i>鍵（APIキー）が未登録です：${missing.join('、')}。設定で登録してください。</div>` : ''}
+      ${missing.length ? `<div class="status warn"><i></i>鍵（APIキー）が未登録です：${missing.join('、')}</div>
+      <button class="btn" data-go="#settings">カメラで QR コードを読み取って、鍵を入れる</button>` : ''}
       <button class="big" data-go="#tp"><div class="sym">${ICON.tp}</div><div><b>テレプロンプター</b><small>原稿を1フレーズずつ耳に届ける</small></div></button>
       <button class="big" data-go="#interp"><div class="sym">${ICON.interp}</div><div><b>同時通訳<span class="tag">A・B を聞き比べ</span></b><small>相手の言葉を日本語に、自分の言葉を相手の言語に</small></div></button>
       <button class="big" data-go="#adv"><div class="sym">${ICON.adv}</div><div><b>アドバイス</b><small>会話を聞いて、ときどき短く助言</small></div></button>
@@ -547,17 +548,16 @@ function settingsView() {
           <p class="dim">パソコン（${esc(pendingPair.addr)}）と組にします。自分のパソコンの画面に出した QR コードのときだけ、進めてください。${pairing.get() ? 'いまの組は、解かれます。' : ''}</p>
           <div class="row"><button class="btn small main" id="qrgo">組にする</button><button class="btn small" id="qrno">やめる</button></div>
           <div id="qrmsg"></div></div>` : ''}
+        <h2 class="sec">QR コードを読み取る</h2>
+        <p class="dim">パソコンの GlassTalk に出した QR コードを、ここから読み取ります。鍵も、パソコンと組にするのも、これ1つでできます。iPhone の「カメラ」アプリではなく、<b>この画面から</b>読み取ってください。</p>
+        <button class="btn main" id="scango">カメラで読み取る</button>
+        <div id="scanmsg"></div>
+
         <h2 class="sec">鍵（APIキー）</h2>
         <p class="dim">パソコンの GlassTalk の「鍵（APIキー）」で QR コードを出して、カメラで読み取ると、ここに入ります（下の欄に、じかに貼り付けてもかまいません）。鍵は、このブラウザの中にだけ保存します。登録したあとは、画面に出しません。送り先は、その鍵の会社だけです。</p>
         ${KEY_INFO.map(([id, name, use]) => `<div class="box"><b>${name}</b><small>${use}</small>${keys.has(id)
           ? `<div class="field"><span>●●●●●●●●</span><em>登録済み</em></div><div class="row"><button class="btn small" data-rekey="${id}">入れ直す</button><button class="btn small stop" data-delkey="${id}">消す</button></div>`
           : `<input class="text" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${name} の鍵を貼り付ける" data-key="${id}"><button class="btn small" data-savekey="${id}">登録する</button>`}</div>`).join('')}
-
-        <div class="box"><b>QR コードを、カメラで読み取る</b>
-          <small>パソコンの画面に出した QR コードを、ここから読み取ります。鍵も、パソコンと組にするのも、これ1つでできます。<br>iPhone の「カメラ」アプリではなく、<b>この画面から</b>読み取ってください。そのほうが確実です。</small>
-          <button class="btn" id="scango">カメラで読み取る</button>
-          <div id="scanmsg"></div>
-        </div>
 
         <details class="box"><summary>QR コードが、別のところで開いてしまったとき</summary>
           <small>iPhone のカメラは、QR コードを GlassTalk ではないブラウザで開くことがあります。そのときは、開いた画面の<b>アドレスをコピー</b>して、ここに貼り付けてください。鍵が、この GlassTalk に入ります。</small>
