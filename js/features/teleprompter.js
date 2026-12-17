@@ -3,10 +3,10 @@
 //   - この機能は Claude を使わない（考える部品が入っていないので、余計なことを言いようがない）。
 //   - 「話し終えた」は、音の大きさと間だけで見分ける。話の中身は見ない。
 //   - 自分の声を文字にするのは、画面に見せるためだけ。進み方には使わない。
-import { Mic, Recorder, play, stopPlaying, toWav, audioContext } from '../parts/audio.js?v=20261217151812';
-import { SpeechGate, thresholdFor } from '../parts/gate.js?v=20261217151812';
-import { synthesize, transcribe } from '../parts/vendors.js?v=20261217151812';
-import { settings, keys } from '../store.js?v=20261217151812';
+import { Mic, Recorder, play, stopPlaying, toWav, audioContext } from '../parts/audio.js?v=20261217161317';
+import { SpeechGate, thresholdFor } from '../parts/gate.js?v=20261217161317';
+import { synthesize, transcribe } from '../parts/vendors.js?v=20261217161317';
+import { settings, keys } from '../store.js?v=20261217161317';
 
 // 一度作った声は、アプリを開いている間は取っておく（同じ文を作り直さない）。
 const voiceCache = new Map();
