@@ -142,3 +142,13 @@ details.box summary{cursor:pointer}
 .hist img{width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none}
 .hist span{font-size:14px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .hist small{display:block;color:var(--sub);font-size:12px}
+
+/* カメラで QR コードを読む画面 */
+.scan{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;padding:20px}
+.scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scan-frame{position:relative;width:70vw;max-width:300px;aspect-ratio:1;border:3px solid #fff;border-radius:16px;
+  box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+.scan-say{position:relative;color:#fff;font-size:16px;text-align:center;margin:0;text-shadow:0 1px 3px #000}
+.scan-say.bad{color:#ffb38a}
+.scan .scan-stop{position:relative;background:#fff;color:#000;border-color:#fff;min-width:160px}

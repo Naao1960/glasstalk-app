@@ -11,6 +11,7 @@ import { LiveInterpreter } from './features/interpreter-live.js';
 import { Advisor, FREQ } from './features/advisor.js';
 import { prepareImage, translatePhoto, Speaker } from './features/photo.js';
 import { pair, unpair, syncNow, syncState, readPairLink } from './parts/sync.js';
+import { scanQR } from './parts/scan.js';
 
 const app = document.getElementById('app');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -500,6 +501,11 @@ let pendingKeys = null;   // QR コードで読み取った鍵（まだ登録し
 // QR コードの中身（#keys/…）を読む。形が合わなければ null。
 // QR コードのアドレスから、鍵を取り出す。「#keys/……」だけでも、アドレス全体でもよい。
 // （カメラが GlassTalk とは別のブラウザで開いてしまったとき、アドレスを貼り付けて入れるため）
+// この画面に、これまで使ってきた跡があるか。無ければ、いつもの GlassTalk ではない（別のブラウザで開いた）。
+function looksEmpty() {
+  try { return !localStorage.getItem('gt.settings') && !localStorage.getItem('gt.scripts') && !localStorage.getItem('gt.keys') && !localStorage.getItem('gt.pairing'); }
+  catch (e) { return false; }
+}
 function readKeysLink(hash) {
   const m = /#keys\/([A-Za-z0-9_-]{10,2000})$/.exec(String(hash).trim());
   if (!m) return null;
@@ -513,6 +519,7 @@ function readKeysLink(hash) {
 }
 function settingsView() {
   let mic = null;
+  let stopScan = null;   // カメラを出している間だけ、止める関数が入る
   let timer = null;
   const draw = async () => {
     const s = settings.all();
@@ -521,7 +528,14 @@ function settingsView() {
     show(`
       ${bar('設定', '#home')}
       <div class="body">
-        ${pendingKeys ? `<div class="card" id="keyask">
+        ${pendingKeys && looksEmpty() ? `<div class="card" id="keyask">
+          <b>ここは、いつもの GlassTalk ではありません</b>
+          <p class="dim">この画面には、これまでの設定も原稿も入っていません。iPhone のカメラが、別のブラウザで開いたためです。ここで登録しても、いつもの GlassTalk には入りません。<br><b>下のボタンを押して、いつもの GlassTalk に移してください。</b>
+          <button class="btn main" id="keycopy">リンクをコピーする</button>
+          <div id="copymsg"></div>
+          <small>このあと、ホーム画面の GlassTalk のアイコン（黒い画面）を開いて、「⚙ 設定」→「QR コードが、別のところで開いてしまったとき」に貼り付けてください。</small>
+          <details><summary>それでも、ここに登録する</summary><button class="btn small" id="keygo">登録する</button></details></div>`
+        : pendingKeys ? `<div class="card" id="keyask">
           <b>QR コードから、鍵を読み取りました</b>
           <p class="dim">入っている鍵：${KEY_INFO.filter(([id]) => pendingKeys[id]).map(([, name]) => name).join('・')}。自分のパソコンの画面に出した QR コードのときだけ、登録してください。同じ会社の鍵がすでにあれば、入れ替わります。</p>
           <div class="row"><button class="btn small main" id="keygo">登録する</button><button class="btn small" id="keyno">やめる</button></div>
@@ -538,6 +552,12 @@ function settingsView() {
         ${KEY_INFO.map(([id, name, use]) => `<div class="box"><b>${name}</b><small>${use}</small>${keys.has(id)
           ? `<div class="field"><span>●●●●●●●●</span><em>登録済み</em></div><div class="row"><button class="btn small" data-rekey="${id}">入れ直す</button><button class="btn small stop" data-delkey="${id}">消す</button></div>`
           : `<input class="text" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${name} の鍵を貼り付ける" data-key="${id}"><button class="btn small" data-savekey="${id}">登録する</button>`}</div>`).join('')}
+
+        <div class="box"><b>QR コードを、カメラで読み取る</b>
+          <small>パソコンの画面に出した QR コードを、ここから読み取ります。鍵も、パソコンと組にするのも、これ1つでできます。<br>iPhone の「カメラ」アプリではなく、<b>この画面から</b>読み取ってください。そのほうが確実です。</small>
+          <button class="btn" id="scango">カメラで読み取る</button>
+          <div id="scanmsg"></div>
+        </div>
 
         <details class="box"><summary>QR コードが、別のところで開いてしまったとき</summary>
           <small>iPhone のカメラは、QR コードを GlassTalk ではないブラウザで開くことがあります。そのときは、開いた画面の<b>アドレスをコピー</b>して、ここに貼り付けてください。鍵が、この GlassTalk に入ります。</small>
@@ -582,6 +602,19 @@ function settingsView() {
     bindSegs();
     on('#theme button', 'click', ev => { settings.set('theme', ev.currentTarget.dataset.v); applyTheme(); draw(); });
     on('.seg[data-set="sens"] button', 'click', () => { const th = app.querySelector('#th'); if (th) th.style.left = levelToPercent(thresholdFor(settings.get('sens'))) + '%'; });
+    on('#scango', 'click', () => {
+      const msg = app.querySelector('#scanmsg');
+      msg.innerHTML = '';
+      stopScan = scanQR(text => {
+        stopScan = null;
+        const k = readKeysLink(text), q = readPairLink(text);
+        if (k) { pendingKeys = k; pendingKeysLink = text; draw(); return; }
+        if (q) { pendingPair = q; draw(); return; }
+        draw();
+        const m = app.querySelector('#scanmsg');
+        if (m) m.innerHTML = '<div class="status warn"><i></i>GlassTalk の QR コードではありませんでした。</div>';
+      });
+    });
     on('#keycopy', 'click', async () => {
       const msg = app.querySelector('#copymsg');
       try { await navigator.clipboard.writeText(pendingKeysLink); msg.innerHTML = '<div class="status"><i></i>コピーしました。いつもの GlassTalk を開いて、貼り付けてください。</div>'; }
@@ -645,7 +678,7 @@ function settingsView() {
   };
   timer = setInterval(() => { const lv = app.querySelector('#lv'); if (lv && mic) lv.style.width = levelToPercent(mic.level) + '%'; }, 80);
   syncState.onChange = () => draw();
-  cleanup = () => { syncState.onChange = null; clearInterval(timer); if (mic) mic.close(); stopPlaying(); };
+  cleanup = () => { syncState.onChange = null; clearInterval(timer); if (mic) mic.close(); if (stopScan) stopScan(); stopPlaying(); };
   draw();
 }
 
