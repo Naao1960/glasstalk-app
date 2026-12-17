@@ -494,6 +494,7 @@ const KEY_INFO = [
   ['openai', 'OpenAI', '声を文字にする'],
   ['anthropic', 'Anthropic', '訳す・助言する・写真を読む（Claude）'],
 ];
+let pendingKeysLink = '';   // 読み取った鍵のリンク。ほかのブラウザで開いてしまったとき、コピーして渡すため
 let pendingPair = null;   // QR コードで読み取った、組にする相手（まだ確かめていない）
 let pendingKeys = null;   // QR コードで読み取った鍵（まだ登録していない）。画面には出さない。
 // QR コードの中身（#keys/…）を読む。形が合わなければ null。
@@ -523,7 +524,10 @@ function settingsView() {
         ${pendingKeys ? `<div class="card" id="keyask">
           <b>QR コードから、鍵を読み取りました</b>
           <p class="dim">入っている鍵：${KEY_INFO.filter(([id]) => pendingKeys[id]).map(([, name]) => name).join('・')}。自分のパソコンの画面に出した QR コードのときだけ、登録してください。同じ会社の鍵がすでにあれば、入れ替わります。</p>
-          <div class="row"><button class="btn small main" id="keygo">登録する</button><button class="btn small" id="keyno">やめる</button></div></div>` : ''}
+          <div class="row"><button class="btn small main" id="keygo">登録する</button><button class="btn small" id="keyno">やめる</button></div>
+          <small>ここが、いつも使っている GlassTalk でなければ（色がちがう、原稿が無いなど）、下を押してリンクをコピーし、いつもの GlassTalk の「設定」→「QR コードが、別のところで開いてしまったとき」に貼り付けてください。</small>
+          <button class="btn small ghost" id="keycopy">リンクをコピーする</button>
+          <div id="copymsg"></div></div>` : ''}
         ${pendingPair ? `<div class="card" id="qrask">
           <b>QR コードを読み取りました</b>
           <p class="dim">パソコン（${esc(pendingPair.addr)}）と組にします。自分のパソコンの画面に出した QR コードのときだけ、進めてください。${pairing.get() ? 'いまの組は、解かれます。' : ''}</p>
@@ -578,6 +582,11 @@ function settingsView() {
     bindSegs();
     on('#theme button', 'click', ev => { settings.set('theme', ev.currentTarget.dataset.v); applyTheme(); draw(); });
     on('.seg[data-set="sens"] button', 'click', () => { const th = app.querySelector('#th'); if (th) th.style.left = levelToPercent(thresholdFor(settings.get('sens'))) + '%'; });
+    on('#keycopy', 'click', async () => {
+      const msg = app.querySelector('#copymsg');
+      try { await navigator.clipboard.writeText(pendingKeysLink); msg.innerHTML = '<div class="status"><i></i>コピーしました。いつもの GlassTalk を開いて、貼り付けてください。</div>'; }
+      catch (e) { msg.innerHTML = '<div class="status warn"><i></i>コピーできませんでした。もう一度押してみてください。</div>'; }
+    });
     on('#keypastego', 'click', () => {
       const el = app.querySelector('#keypaste'), msg = app.querySelector('#pastemsg');
       const got = readKeysLink(el.value);
@@ -645,6 +654,7 @@ function route() {
   // QR コードから開かれたとき。合言葉をアドレスの欄に残さないよう、すぐ設定の画面のアドレスに差し替える。
   if (location.hash.startsWith('#keys/')) {
     pendingKeys = readKeysLink(location.hash);
+    pendingKeysLink = pendingKeys ? location.href : '';
     history.replaceState(null, '', location.pathname + location.search + '#settings');
   }
   if (location.hash.startsWith('#pair/')) {
