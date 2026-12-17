@@ -1,17 +1,17 @@
 // 画面。どの画面を出すかは、アドレスの # のうしろで決める。
-import { settings, keys, scripts, templates, photos, talks, pairing, toPhrases, splitBySentence } from './store.js?v=20261217162403';
-import { Keeper } from './parts/keep.js?v=20261217162403';
-import { ICON } from './icons.js?v=20261217162403';
-import { Teleprompter } from './features/teleprompter.js?v=20261217162403';
-import { Mic, audioContext, play, stopPlaying, listDevices, canChooseOutput } from './parts/audio.js?v=20261217162403';
-import { thresholdFor } from './parts/gate.js?v=20261217162403';
-import { synthesize, VOICES, LANGS } from './parts/vendors.js?v=20261217162403';
-import { Interpreter } from './features/interpreter.js?v=20261217162403';
-import { LiveInterpreter } from './features/interpreter-live.js?v=20261217162403';
-import { Advisor, FREQ } from './features/advisor.js?v=20261217162403';
-import { prepareImage, translatePhoto, Speaker } from './features/photo.js?v=20261217162403';
-import { pair, unpair, syncNow, syncState, readPairLink } from './parts/sync.js?v=20261217162403';
-import { scanQR } from './parts/scan.js?v=20261217162403';
+import { settings, keys, scripts, templates, photos, talks, pairing, toPhrases, splitBySentence } from './store.js?v=20261217165322';
+import { Keeper } from './parts/keep.js?v=20261217165322';
+import { ICON } from './icons.js?v=20261217165322';
+import { Teleprompter } from './features/teleprompter.js?v=20261217165322';
+import { Mic, audioContext, play, stopPlaying, listDevices, canChooseOutput } from './parts/audio.js?v=20261217165322';
+import { thresholdFor } from './parts/gate.js?v=20261217165322';
+import { synthesize, VOICES, LANGS } from './parts/vendors.js?v=20261217165322';
+import { Interpreter } from './features/interpreter.js?v=20261217165322';
+import { LiveInterpreter } from './features/interpreter-live.js?v=20261217165322';
+import { Advisor, FREQ } from './features/advisor.js?v=20261217165322';
+import { prepareImage, translatePhoto, Speaker } from './features/photo.js?v=20261217165322';
+import { pair, unpair, syncNow, syncState, readPairLink } from './parts/sync.js?v=20261217165322';
+import { scanQR } from './parts/scan.js?v=20261217165322';
 
 const app = document.getElementById('app');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -222,6 +222,16 @@ function interpView() {
   };
   const need = [['openai', 'OpenAI'], ['anthropic', 'Anthropic'], ['google', 'Google']].filter(([id]) => !keys.has(id)).map(([, n]) => n);
 
+  // 片側の 1 行を作る。
+  //   side 'me'   ＝ 日本語の側。自分が話した日本語と、相手の言葉の日本語訳。
+  //   side 'them' ＝ 相手の言語の側。相手が話した言葉そのものと、自分の言葉の訳。
+  const line = (t, side) => {
+    const mine = t.who === 'me';
+    const text = (side === 'me') === mine ? t.src : t.dst;
+    if (!text) return '';
+    return `<div class="ln ${mine ? 'me' : 'them'}">${esc(text)}${t.step ? ` <span class="tag">${t.step}</span>` : ''}</div>`;
+  };
+
   const draw = () => {
     const s = settings.all();
     const on_ = it && ['connecting', 'listening', 'hearing'].includes(it.state);
@@ -257,9 +267,13 @@ function interpView() {
         ${keepMsg && !on_ ? `<div class="status"><i></i>${esc(keepMsg)}</div>` : ''}
         ${on_ && keeper ? '<div class="status warn"><i></i>録音と文字起こしを残しています</div>' : ''}
         ${on_ ? `<div class="status ${cls}"><i></i>${status}</div><div class="meter"><i id="lv"></i><u id="th"></u></div>` : ''}
-        <div class="talk" id="talk">${(it ? it.turns : []).map(t => `
-          <div class="bub ${t.who === 'me' ? 'me' : 'them'}"><small>${t.who === 'me' ? '自分' : t.who === 'them' ? '相手' : ''}${t.delay != null ? '　' + (t.delayFrom || '') + ' ' + t.delay.toFixed(1) + ' 秒' : ''}</small>
-          ${esc(t.src) || '…'}<div class="tr">${esc(t.dst)}${t.step ? ` <span class="tag">${t.step}</span>` : ''}</div></div>`).join('')}</div>
+        <div class="duo ${s.meRight ? '' : 'flip'}" id="duo">
+          <div class="side"><h4>${esc(partner.label)}</h4><div class="roll" id="rollThem">${
+            (it ? it.turns : []).map(t => line(t, 'them')).join('')}</div></div>
+          <div class="side"><h4>日本語</h4><div class="roll" id="rollMe">${
+            (it ? it.turns : []).map(t => line(t, 'me')).join('')}</div></div>
+        </div>
+        <button class="btn small" id="swap">左右を入れ替える</button>
         ${on_ ? '<button class="btn stop" id="stop">■ 止める</button>' : `<button class="btn main" id="begin" ${need.length ? 'disabled' : ''}>▶ 始める</button>`}
       </div>`);
     on('#mode button', 'click', ev => { settings.set('mode', ev.currentTarget.dataset.v); it = null; draw(); });
@@ -275,11 +289,11 @@ function interpView() {
         me.mic.onTap = frame => { if (keeper && it === me) keeper.push(frame, me.state === 'hearing', me.mic.sampleRate); };
       }
       it.begin(); });
+    on('#swap', 'click', () => { settings.set('meRight', !settings.get('meRight')); draw(); });
     on('#stop', 'click', () => { it.stop(); finish(); });
     const th = app.querySelector('#th');
     if (th) th.style.left = levelToPercent(thresholdFor(s.sens)) + '%';
-    const talk = app.querySelector('#talk');
-    if (talk) talk.scrollTop = talk.scrollHeight;
+    ['#rollThem', '#rollMe'].forEach(q => { const el = app.querySelector(q); if (el) el.scrollTop = el.scrollHeight; });
   };
   timer = setInterval(() => { const lv = app.querySelector('#lv'); if (lv && it) lv.style.width = levelToPercent(it.level) + '%'; }, 80);
   cleanup = () => { clearInterval(timer); if (it) { it.onChange = () => {}; it.stop(); finish(); } };

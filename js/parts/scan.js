@@ -76,7 +76,7 @@ export function scanQR(found, failed) {
   };
 
   Promise.all([
-    import('./qrread.js?v=20261217162403').then(m => { readQR = m.readQR; }),
+    import('./qrread.js?v=20261217165322').then(m => { readQR = m.readQR; }),
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }),
   ])
     .then(([, s]) => {

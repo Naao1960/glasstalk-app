@@ -1,6 +1,6 @@
 // 共通の部品「聞く」と「話す」。音の出入口。
 // いまはブラウザが選んだマイクとスピーカーを使う。グラスは Bluetooth のヘッドセットとしてつなぐ。
-import { settings } from '../store.js?v=20261217162403';
+import { settings } from '../store.js?v=20261217165322';
 
 let ctx = null;
 let lastTime = -1, lastWall = 0;   // 前に使ったときの時計。外の時間が進んだのに進んでいなければ、音は死んでいる。
@@ -71,7 +71,7 @@ export function stopPlaying() {
 // マイクを開き、音の大きさと、音そのものを渡す。
 //   onFrame(音のかたまり Float32Array, 大きさ, 時刻ミリ秒)
 export class Mic {
-  constructor() { this.stream = null; this.node = null; this.source = null; this.onFrame = null; this.sampleRate = 48000; }
+  constructor() { this.stream = null; this.node = null; this.source = null; this.hold = null; this.onFrame = null; this.sampleRate = 48000; }
 
   async open() {
     if (this.stream) return;
@@ -104,9 +104,23 @@ export class Mic {
       if (this.onTap) this.onTap(frame);   // 録音をためる係へ（同時通訳で「残す」のときだけ）
     };
     this.source.connect(this.node);
+    // Bluetooth のマイクは、音の「道」が開いていないと無音しか返さないことがある。
+    // （テレプロンプターは先に声を出すので動き、同時通訳は何も鳴らさないので動かなかった）
+    // そこで、聞いている間ずっと、聞こえない音を流し続けて道を開けておく。
+    try {
+      const q = c.createBufferSource();
+      q.buffer = c.createBuffer(1, Math.max(1, Math.round(c.sampleRate * 0.5)), c.sampleRate);
+      q.loop = true;
+      const g = c.createGain();
+      g.gain.value = 0;
+      q.connect(g); g.connect(c.destination);
+      q.start();
+      this.hold = q;
+    } catch (e) { /* 鳴らせなくても、聞くことはできる */ }
   }
 
   close() {
+    if (this.hold) { try { this.hold.stop(); this.hold.disconnect(); } catch (e) {} this.hold = null; }
     if (this.node) { this.node.port.onmessage = null; try { this.node.disconnect(); } catch (e) {} }
     if (this.source) { try { this.source.disconnect(); } catch (e) {} }
     if (this.stream) this.stream.getTracks().forEach(t => t.stop());

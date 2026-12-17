@@ -3,7 +3,7 @@
 //   - 最初に1回、パソコンに出る QR コードか、6 けたの番号で「組」にする。2台だけが知る合い鍵ができる。
 //   - 以後のやり取りは、合い鍵で暗号をかける。
 //   - そろえるもの：原稿、アドバイスのひな形（両方向）。写真と訳、同時通訳の履歴（スマホ → パソコン）。
-import { scripts, templates, photos, talks, gone, pairing, replaceAll } from '../store.js?v=20261217162403';
+import { scripts, templates, photos, talks, gone, pairing, replaceAll } from '../store.js?v=20261217165322';
 
 const te = new TextEncoder(), td = new TextDecoder();
 const b64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };

@@ -1,7 +1,7 @@
 // QR コードを「読む」部品。カメラの絵（明るさの並び）から、中の文字を取り出す。外の部品は使わない。
 //
 // 使い方：
-//   import { readQR } from './parts/qrread.js?v=20261217162403';
+//   import { readQR } from './parts/qrread.js?v=20261217165322';
 //   const text = readQR(gray, width, height);   // 読めた文字列、読めなければ null
 //
 //   gray … 1 画素 1 バイトの明るさ（0＝黒、255＝白）の Uint8ClampedArray。長さは width*height。
