@@ -1,7 +1,25 @@
+/* 色は、テーマごとにここで決める。画面の組み立て（枠の並び・大きさ）は、テーマで変えない。
+   ライト＝もとからの色。ダーク＝OSIRU の dark テーマと同じ色（地 #0c0c0c、面 #272727、白い太字、黄色 #F5C800）。 */
 :root{
-  --ink:#1f2933; --sub:#5b6770; --line:#c5ccd3; --soft:#eef1f4; --paper:#ffffff;
-  --bg:#f6f7f9; --accent:#0b6e6e; --accent-soft:#dff1f0; --warn:#b4541a; --warn-soft:#fbeee4;
+  --ink:#1f2933; --sub:#5b6770; --line:#c5ccd3; --soft:#eef1f4; --paper:#ffffff; --card:#ffffff;
+  --bg:#f6f7f9; --accent:#0b6e6e; --accent-soft:#dff1f0; --on-accent:#ffffff; --warn:#b4541a; --warn-soft:#fbeee4;
+  --stripe:#e3e7eb; --on-ink:#ffffff; --pick:var(--ink);
 }
+:root[data-theme="dark"]{
+  --ink:#ffffff; --sub:#aaaaaa; --line:#484848; --soft:#1a1a1a; --paper:#0c0c0c; --card:#272727;
+  --bg:#000000; --accent:#F5C800; --accent-soft:rgba(245,200,0,.14); --on-accent:#000000; --warn:#ff9d6c; --warn-soft:rgba(255,120,60,.16);
+  --stripe:#242424; --on-ink:#000000; --pick:var(--accent);
+  color-scheme:dark;
+}
+:root[data-theme="dark"] body{font-family:"Meiryo UI","Meiryo","Hiragino Sans","Yu Gothic UI",sans-serif;font-weight:700}
+:root[data-theme="dark"] .dim,:root[data-theme="dark"] small,:root[data-theme="dark"] .more{font-weight:400}
+:root[data-theme="dark"] .btn,:root[data-theme="dark"] .big{border-color:var(--line)}
+:root[data-theme="dark"] .btn.main{border-color:var(--accent)}
+:root[data-theme="dark"] .btn.stop{border-color:var(--warn)}
+:root[data-theme="dark"] .seg{border-color:var(--line)}
+:root[data-theme="dark"] .big.soon{background:var(--paper)}
+:root[data-theme="dark"] .sym,:root[data-theme="dark"] .bar h1 b{color:var(--accent)}
+:root[data-theme="dark"] input.text::placeholder,:root[data-theme="dark"] textarea.text::placeholder{color:#777;font-weight:400}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);
@@ -36,7 +54,7 @@ h2.sec{font-size:16px;margin:14px 0 -4px;padding-left:10px;border-left:5px solid
 
 /* ホームの4つの枠 */
 .big{border:2px solid var(--ink);border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center;
-  background:var(--paper);width:100%;text-align:left;cursor:pointer}
+  background:var(--card);width:100%;text-align:left;cursor:pointer}
 .big b{font-size:19px;display:block}
 .big small{color:var(--sub);font-size:13.5px;display:block;line-height:1.4}
 .big.soon{border:1px dashed var(--line);cursor:default}
@@ -49,8 +67,8 @@ h2.sec{font-size:16px;margin:14px 0 -4px;padding-left:10px;border-left:5px solid
 
 /* ボタン */
 .btn{border:2px solid var(--ink);border-radius:12px;padding:10px 12px;text-align:center;font-weight:700;font-size:15px;
-  background:var(--paper);cursor:pointer;min-height:46px}
-.btn.main{background:var(--accent);border-color:var(--accent);color:#fff;font-size:18px;padding:14px}
+  background:var(--card);cursor:pointer;min-height:46px}
+.btn.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-size:18px;padding:14px}
 .btn.stop{border-color:var(--warn);color:var(--warn)}
 .btn.ghost{border:1px solid var(--line);font-weight:400;color:var(--sub)}
 .btn.small{min-height:36px;padding:5px 12px;font-size:14px;border-width:1px}
@@ -60,21 +78,21 @@ h2.sec{font-size:16px;margin:14px 0 -4px;padding-left:10px;border-left:5px solid
 
 /* 入力 */
 .field{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;
-  align-items:center;gap:10px;font-size:15px;background:var(--paper)}
+  align-items:center;gap:10px;font-size:15px;background:var(--card)}
 .field > span:first-child{flex:none}
 .field em{font-style:normal;color:var(--sub);font-size:13px}
 .field select{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--paper);max-width:62%;min-width:0}
-.box{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.box{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--card)}
 .box b{font-size:15px}
 .box small{color:var(--sub);font-size:13px;line-height:1.5}
 input.text,textarea.text{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;background:var(--paper)}
 textarea.text{min-height:44vh;line-height:1.7;resize:vertical}
 .seg{display:flex;border:1px solid var(--ink);border-radius:10px;overflow:hidden;font-size:14px}
-.seg button{flex:1;text-align:center;padding:8px 2px;border:0;background:var(--paper);cursor:pointer}
-.seg button.on{background:var(--ink);color:#fff;font-weight:700}
+.seg button{flex:1;text-align:center;padding:8px 2px;border:0;background:var(--card);cursor:pointer}
+.seg button.on{background:var(--pick);color:var(--on-ink);font-weight:700}
 
 /* 原稿の一覧 */
-.card{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--card)}
 .card b{font-size:17px}
 .card small{color:var(--sub);font-size:13px}
 
@@ -117,10 +135,10 @@ details.box summary{cursor:pointer}
 /* 写真の翻訳 */
 .shot{width:100%;max-height:34vh;object-fit:contain;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
 .shot.empty{height:150px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--sub);font-size:14px;padding:16px;
-  background:repeating-linear-gradient(45deg,var(--soft),var(--soft) 8px,#e3e7eb 8px,#e3e7eb 16px)}
+  background:repeating-linear-gradient(45deg,var(--soft),var(--soft) 8px,var(--stripe) 8px,var(--stripe) 16px)}
 .said.big-text{font-size:18px;line-height:1.7;white-space:pre-wrap;background:var(--paper);border:2px solid var(--accent)}
 .more{font-size:16px;line-height:1.7;white-space:pre-wrap}
-.hist{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--paper);text-align:left;cursor:pointer;width:100%}
+.hist{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--card);text-align:left;cursor:pointer;width:100%}
 .hist img{width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none}
 .hist span{font-size:14px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .hist small{display:block;color:var(--sub);font-size:12px}

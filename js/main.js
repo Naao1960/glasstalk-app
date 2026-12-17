@@ -66,6 +66,18 @@ function tpList() {
     </div>`);
   bindSegs();
 }
+// 画面の色（テーマ）。変わるのは色だけで、画面の組み立ては同じ。
+const darkWanted = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const t = settings.get('theme');
+  const dark = t === 'dark' || (t === 'auto' && darkWanted.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = dark ? '#0c0c0c' : '#0b6e6e';
+}
+darkWanted.addEventListener('change', applyTheme);
+applyTheme();
+
 function bindSegs() {
   on('.seg[data-set] button', 'click', ev => {
     const seg = ev.currentTarget.parentElement;
@@ -534,6 +546,10 @@ function settingsView() {
           <button class="btn small" id="pairgo">組にする</button>
           <div id="pairmsg"></div>`}
 
+        <h2 class="sec">画面の色</h2>
+        <div class="seg" id="theme">${[['light', 'ライト'], ['dark', 'ダーク'], ['auto', '端末に合わせる']].map(([v, l]) => `<button data-v="${v}" class="${s.theme === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <p class="dim">ダークは、黒い地に黄色の、OSIRU と同じ色です。変わるのは色だけです。</p>
+
         <h2 class="sec">音</h2>
         <div class="field"><span>マイク</span><select id="micId"><option value="">ブラウザに任せる</option>${dev.mics.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === s.micId ? 'selected' : ''}>${esc(named(d))}</option>`).join('')}</select></div>
         ${canChooseOutput() ? `<div class="field"><span>声を出す先</span><select id="outId"><option value="">ブラウザに任せる</option>${dev.outs.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === s.outId ? 'selected' : ''}>${esc(named(d))}</option>`).join('')}</select></div>`
@@ -551,6 +567,7 @@ function settingsView() {
         <div id="voicemsg"></div>
       </div>`);
     bindSegs();
+    on('#theme button', 'click', ev => { settings.set('theme', ev.currentTarget.dataset.v); applyTheme(); draw(); });
     on('.seg[data-set="sens"] button', 'click', () => { const th = app.querySelector('#th'); if (th) th.style.left = levelToPercent(thresholdFor(settings.get('sens'))) + '%'; });
     on('[data-savekey]', 'click', ev => {
       const id = ev.currentTarget.dataset.savekey;

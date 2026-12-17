@@ -8,6 +8,11 @@
 <meta name="theme-color" content="#0b6e6e">
 <meta name="referrer" content="no-referrer">
 <title>GlassTalk</title>
+<script>
+// 開いた瞬間に、選んであるテーマ（ライト／ダーク）の色にする。白い画面が一瞬見えるのを防ぐ。
+try { var t = (JSON.parse(localStorage.getItem('gt.settings') || '{}') || {}).theme;
+  if (t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark'; } catch (e) {}
+</script>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>

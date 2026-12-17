@@ -22,6 +22,7 @@ const DEFAULTS = {
   rate: 1.0,            // 読む速さ
   gap: 1.2,             // 「話し終えた」とみなす間（秒）
   sens: 2,              // マイクの感度 1=にぶい 2=ふつう 3=するどい
+  theme: 'light',       // 画面の色。light＝ライト、dark＝ダーク（OSIRU と同じ色）、auto＝端末の設定に合わせる
 };
 export const settings = {
   all() { return { ...DEFAULTS, ...read('settings', {}) }; },
