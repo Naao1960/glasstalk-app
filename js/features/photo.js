@@ -3,8 +3,8 @@
 //   - 当面は、スマホのカメラで撮る。あとでグラスのカメラに替えるときは、「撮る」の部分（画面側）だけを差し替える。
 //     ここ（訳す・声にする・履歴）は、写真さえ受け取れば動くので、作り直さない。
 //   - 声で聞くので、読み上げ向きの順にする：まず何か → 大事な中身 → 長ければ残りは「続き」。
-import { play, stopPlaying, audioContext } from '../parts/audio.js?v=20261217165322';
-import { synthesize, askClaude } from '../parts/vendors.js?v=20261217165322';
+import { play, stopPlaying, audioContext } from '../parts/audio.js?v=20261217165518';
+import { synthesize, askClaude } from '../parts/vendors.js?v=20261217165518';
 
 const MAX_SIDE = 2000;   // 送る写真の長い辺（ピクセル）。大きすぎる写真は縮める
 
