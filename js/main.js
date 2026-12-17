@@ -1,17 +1,17 @@
 // 画面。どの画面を出すかは、アドレスの # のうしろで決める。
-import { settings, keys, scripts, templates, photos, talks, pairing, toPhrases, splitBySentence } from './store.js?v=20261217144806';
-import { Keeper } from './parts/keep.js?v=20261217144806';
-import { ICON } from './icons.js?v=20261217144806';
-import { Teleprompter } from './features/teleprompter.js?v=20261217144806';
-import { Mic, audioContext, play, stopPlaying, listDevices, canChooseOutput } from './parts/audio.js?v=20261217144806';
-import { thresholdFor } from './parts/gate.js?v=20261217144806';
-import { synthesize, VOICES, LANGS } from './parts/vendors.js?v=20261217144806';
-import { Interpreter } from './features/interpreter.js?v=20261217144806';
-import { LiveInterpreter } from './features/interpreter-live.js?v=20261217144806';
-import { Advisor, FREQ } from './features/advisor.js?v=20261217144806';
-import { prepareImage, translatePhoto, Speaker } from './features/photo.js?v=20261217144806';
-import { pair, unpair, syncNow, syncState, readPairLink } from './parts/sync.js?v=20261217144806';
-import { scanQR } from './parts/scan.js?v=20261217144806';
+import { settings, keys, scripts, templates, photos, talks, pairing, toPhrases, splitBySentence } from './store.js?v=20261217150413';
+import { Keeper } from './parts/keep.js?v=20261217150413';
+import { ICON } from './icons.js?v=20261217150413';
+import { Teleprompter } from './features/teleprompter.js?v=20261217150413';
+import { Mic, audioContext, play, stopPlaying, listDevices, canChooseOutput } from './parts/audio.js?v=20261217150413';
+import { thresholdFor } from './parts/gate.js?v=20261217150413';
+import { synthesize, VOICES, LANGS } from './parts/vendors.js?v=20261217150413';
+import { Interpreter } from './features/interpreter.js?v=20261217150413';
+import { LiveInterpreter } from './features/interpreter-live.js?v=20261217150413';
+import { Advisor, FREQ } from './features/advisor.js?v=20261217150413';
+import { prepareImage, translatePhoto, Speaker } from './features/photo.js?v=20261217150413';
+import { pair, unpair, syncNow, syncState, readPairLink } from './parts/sync.js?v=20261217150413';
+import { scanQR } from './parts/scan.js?v=20261217150413';
 
 const app = document.getElementById('app');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -496,6 +496,28 @@ const KEY_INFO = [
   ['openai', 'OpenAI', '声を文字にする'],
   ['anthropic', 'Anthropic', '訳す・助言する・写真を読む（Claude）'],
 ];
+let pendingText = null;   // QR コードで受け取った原稿・ひな形（まだ保存していない）
+let textParts = null;     // 何枚かに分かれた QR コードを、集めている途中のもの
+// 「GLASSTALK:TEXT:<合い印>:<何枚目>/<ぜんぶで何枚>:<中身>」を集める。
+// ぜんぶそろったら、原稿（またはひな形）にして返す。
+function readTextPart(s) {
+  const m = /^GLASSTALK:TEXT:([a-z0-9]{2,8}):(\d{1,3})\/(\d{1,3}):([A-Za-z0-9_-]{1,900})$/.exec(String(s).trim());
+  if (!m) return null;
+  const id = m[1], i = Number(m[2]), n = Number(m[3]);
+  if (i < 1 || i > n || n > 200) return null;
+  if (!textParts || textParts.id !== id || textParts.n !== n) textParts = { id, n, got: new Map() };
+  textParts.got.set(i, m[4]);
+  if (textParts.got.size < n) return { done: false, have: textParts.got.size, n };
+  let all = '';
+  for (let k = 1; k <= n; k++) all += textParts.got.get(k);
+  textParts = null;
+  try {
+    const bin = atob(all.replace(/-/g, '+').replace(/_/g, '/'));
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+    if ((o.k !== 'scripts' && o.k !== 'templates') || typeof o.b !== 'string') return null;
+    return { done: true, kind: o.k, title: String(o.t || '名前なし').slice(0, 60), body: o.b.slice(0, 20000) };
+  } catch (e) { return null; }
+}
 let pendingKeysLink = '';   // 読み取った鍵のリンク。ほかのブラウザで開いてしまったとき、コピーして渡すため
 let pendingPair = null;   // QR コードで読み取った、組にする相手（まだ確かめていない）
 let pendingKeys = null;   // QR コードで読み取った鍵（まだ登録していない）。画面には出さない。
@@ -543,6 +565,10 @@ function settingsView() {
           <small>ここが、いつも使っている GlassTalk でなければ（色がちがう、原稿が無いなど）、下を押してリンクをコピーし、いつもの GlassTalk の「設定」→「QR コードが、別のところで開いてしまったとき」に貼り付けてください。</small>
           <button class="btn small ghost" id="keycopy">リンクをコピーする</button>
           <div id="copymsg"></div></div>` : ''}
+        ${pendingText ? `<div class="card" id="textask">
+          <b>${pendingText.kind === 'scripts' ? '原稿' : 'ひな形'}を読み取りました</b>
+          <p class="dim">「${esc(pendingText.title)}」　${pendingText.body.split('\n').filter(l => l.trim()).length} 行</p>
+          <div class="row"><button class="btn small main" id="textgo">保存する</button><button class="btn small" id="textno">やめる</button></div></div>` : ''}
         ${pendingPair ? `<div class="card" id="qrask">
           <b>QR コードを読み取りました</b>
           <p class="dim">パソコン（${esc(pendingPair.addr)}）と組にします。自分のパソコンの画面に出した QR コードのときだけ、進めてください。${pairing.get() ? 'いまの組は、解かれます。' : ''}</p>
@@ -605,16 +631,30 @@ function settingsView() {
     on('#scango', 'click', () => {
       const msg = app.querySelector('#scanmsg');
       msg.innerHTML = '';
-      stopScan = scanQR(text => {
-        stopScan = null;
-        const k = readKeysLink(text), q = readPairLink(text);
-        if (k) { pendingKeys = k; pendingKeysLink = text; draw(); return; }
-        if (q) { pendingPair = q; draw(); return; }
+      textParts = null;
+      stopScan = scanQR((text, more) => {
+        const k = readKeysLink(text), q = readPairLink(text), t = readTextPart(text);
+        if (t && !t.done) return `${t.have} / ${t.n} 枚まで読み取りました。向けたままにしてください。`;
+        if (more) {
+          // ここから先は、読み終わり
+          stopScan = null;
+          if (k) { pendingKeys = k; pendingKeysLink = text; }
+          else if (q) { pendingPair = q; }
+          else if (t && t.done) { pendingText = { kind: t.kind, title: t.title, body: t.body }; }
+          else return 'GlassTalk の QR コードではありません。別のものに向けてください。';
+          return;
+        }
         draw();
-        const m = app.querySelector('#scanmsg');
-        if (m) m.innerHTML = '<div class="status warn"><i></i>GlassTalk の QR コードではありませんでした。</div>';
       });
     });
+    on('#textgo', 'click', () => {
+      const t = pendingText;
+      pendingText = null;
+      if (t.kind === 'scripts') scripts.save({ title: t.title, text: toPhrases(t.body).join('\n') });
+      else templates.save({ title: t.title, prompt: t.body });
+      go(t.kind === 'scripts' ? '#tp' : '#adv');
+    });
+    on('#textno', 'click', () => { pendingText = null; draw(); });
     on('#keycopy', 'click', async () => {
       const msg = app.querySelector('#copymsg');
       try { await navigator.clipboard.writeText(pendingKeysLink); msg.innerHTML = '<div class="status"><i></i>コピーしました。いつもの GlassTalk を開いて、貼り付けてください。</div>'; }

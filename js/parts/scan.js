@@ -19,7 +19,7 @@ export function scanQR(found, failed) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
   let stream = null, timer = null, done = false, readQR = null;
-  let tries = 0, began = 0;
+  let tries = 0, began = 0, last = '';
   const stop = () => {
     if (done) return;
     done = true;
@@ -59,6 +59,12 @@ export function scanQR(found, failed) {
         : 'まだ読めません。少し離して、QR コードが画面の半分くらいの大きさに見えるようにしてください。';
       return;
     }
+    // 同じ QR コードを続けて読んでも、数えないようにする
+    if (text === last) return;
+    last = text;
+    // found が文字を返したら「まだ続きがある」。そのまま読み続ける。
+    const more = found(text, true);
+    if (typeof more === 'string') { say.textContent = more; return; }
     // 読めたことが、はっきり分かるようにする
     clearInterval(timer);
     timer = null;
@@ -70,7 +76,7 @@ export function scanQR(found, failed) {
   };
 
   Promise.all([
-    import('./qrread.js?v=20261217144806').then(m => { readQR = m.readQR; }),
+    import('./qrread.js?v=20261217150413').then(m => { readQR = m.readQR; }),
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }),
   ])
     .then(([, s]) => {

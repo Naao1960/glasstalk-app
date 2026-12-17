@@ -1,7 +1,7 @@
 // つなぎ口：このアプリから、OpenAI・Anthropic・Google へ直接つなぐ。こちらのサーバーは通らない。
 // つなぐ先は OpenAI・Anthropic・Google の3社だけ。
-import { keys, settings } from '../store.js?v=20261217144806';
-import { audioContext } from './audio.js?v=20261217144806';
+import { keys, settings } from '../store.js?v=20261217150413';
+import { audioContext } from './audio.js?v=20261217150413';
 
 // 使うモデルの名前。入れ替えるときは、ここだけを直す。
 export const MODELS = {
