@@ -1,17 +1,17 @@
 // 画面。どの画面を出すかは、アドレスの # のうしろで決める。
-import { settings, keys, scripts, templates, photos, talks, pairing, toPhrases, splitBySentence } from './store.js';
-import { Keeper } from './parts/keep.js';
-import { ICON } from './icons.js';
-import { Teleprompter } from './features/teleprompter.js';
-import { Mic, audioContext, play, stopPlaying, listDevices, canChooseOutput } from './parts/audio.js';
-import { thresholdFor } from './parts/gate.js';
-import { synthesize, VOICES, LANGS } from './parts/vendors.js';
-import { Interpreter } from './features/interpreter.js';
-import { LiveInterpreter } from './features/interpreter-live.js';
-import { Advisor, FREQ } from './features/advisor.js';
-import { prepareImage, translatePhoto, Speaker } from './features/photo.js';
-import { pair, unpair, syncNow, syncState, readPairLink } from './parts/sync.js';
-import { scanQR } from './parts/scan.js';
+import { settings, keys, scripts, templates, photos, talks, pairing, toPhrases, splitBySentence } from './store.js?v=20261217144806';
+import { Keeper } from './parts/keep.js?v=20261217144806';
+import { ICON } from './icons.js?v=20261217144806';
+import { Teleprompter } from './features/teleprompter.js?v=20261217144806';
+import { Mic, audioContext, play, stopPlaying, listDevices, canChooseOutput } from './parts/audio.js?v=20261217144806';
+import { thresholdFor } from './parts/gate.js?v=20261217144806';
+import { synthesize, VOICES, LANGS } from './parts/vendors.js?v=20261217144806';
+import { Interpreter } from './features/interpreter.js?v=20261217144806';
+import { LiveInterpreter } from './features/interpreter-live.js?v=20261217144806';
+import { Advisor, FREQ } from './features/advisor.js?v=20261217144806';
+import { prepareImage, translatePhoto, Speaker } from './features/photo.js?v=20261217144806';
+import { pair, unpair, syncNow, syncState, readPairLink } from './parts/sync.js?v=20261217144806';
+import { scanQR } from './parts/scan.js?v=20261217144806';
 
 const app = document.getElementById('app');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

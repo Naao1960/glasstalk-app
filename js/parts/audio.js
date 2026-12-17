@@ -1,6 +1,6 @@
 // 共通の部品「聞く」と「話す」。音の出入口。
 // いまはブラウザが選んだマイクとスピーカーを使う。グラスは Bluetooth のヘッドセットとしてつなぐ。
-import { settings } from '../store.js';
+import { settings } from '../store.js?v=20261217144806';
 
 let ctx = null;
 
