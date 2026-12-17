@@ -497,8 +497,10 @@ const KEY_INFO = [
 let pendingPair = null;   // QR コードで読み取った、組にする相手（まだ確かめていない）
 let pendingKeys = null;   // QR コードで読み取った鍵（まだ登録していない）。画面には出さない。
 // QR コードの中身（#keys/…）を読む。形が合わなければ null。
+// QR コードのアドレスから、鍵を取り出す。「#keys/……」だけでも、アドレス全体でもよい。
+// （カメラが GlassTalk とは別のブラウザで開いてしまったとき、アドレスを貼り付けて入れるため）
 function readKeysLink(hash) {
-  const m = /^#keys\/([A-Za-z0-9_-]{10,2000})$/.exec(String(hash));
+  const m = /#keys\/([A-Za-z0-9_-]{10,2000})$/.exec(String(hash).trim());
   if (!m) return null;
   try {
     const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
@@ -532,6 +534,13 @@ function settingsView() {
         ${KEY_INFO.map(([id, name, use]) => `<div class="box"><b>${name}</b><small>${use}</small>${keys.has(id)
           ? `<div class="field"><span>●●●●●●●●</span><em>登録済み</em></div><div class="row"><button class="btn small" data-rekey="${id}">入れ直す</button><button class="btn small stop" data-delkey="${id}">消す</button></div>`
           : `<input class="text" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${name} の鍵を貼り付ける" data-key="${id}"><button class="btn small" data-savekey="${id}">登録する</button>`}</div>`).join('')}
+
+        <details class="box"><summary>QR コードが、別のところで開いてしまったとき</summary>
+          <small>iPhone のカメラは、QR コードを GlassTalk ではないブラウザで開くことがあります。そのときは、開いた画面の<b>アドレスをコピー</b>して、ここに貼り付けてください。鍵が、この GlassTalk に入ります。</small>
+          <textarea class="text" id="keypaste" rows="3" autocapitalize="off" spellcheck="false" placeholder="https://naao1960.github.io/glasstalk-app/#keys/……"></textarea>
+          <button class="btn small" id="keypastego">貼り付けた鍵を読み取る</button>
+          <div id="pastemsg"></div>
+        </details>
 
         <h2 class="sec">パソコンと同期</h2>
         ${pairing.get() ? `
@@ -569,6 +578,14 @@ function settingsView() {
     bindSegs();
     on('#theme button', 'click', ev => { settings.set('theme', ev.currentTarget.dataset.v); applyTheme(); draw(); });
     on('.seg[data-set="sens"] button', 'click', () => { const th = app.querySelector('#th'); if (th) th.style.left = levelToPercent(thresholdFor(settings.get('sens'))) + '%'; });
+    on('#keypastego', 'click', () => {
+      const el = app.querySelector('#keypaste'), msg = app.querySelector('#pastemsg');
+      const got = readKeysLink(el.value);
+      if (!got) { msg.innerHTML = '<div class="status warn"><i></i>鍵が見つかりませんでした。アドレス全体（https:// から最後まで）を貼り付けてください。</div>'; return; }
+      el.value = '';
+      pendingKeys = got;
+      draw();
+    });
     on('[data-savekey]', 'click', ev => {
       const id = ev.currentTarget.dataset.savekey;
       const v = app.querySelector(`[data-key="${id}"]`).value.trim();
