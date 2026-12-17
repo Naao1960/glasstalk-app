@@ -59,8 +59,14 @@ export function scanQR(found, failed) {
         : 'まだ読めません。少し離して、QR コードが画面の半分くらいの大きさに見えるようにしてください。';
       return;
     }
-    stop();
-    found(text);
+    // 読めたことが、はっきり分かるようにする
+    clearInterval(timer);
+    timer = null;
+    back.querySelector('.scan-frame').classList.add('ok');
+    say.textContent = '読めました';
+    say.classList.add('good');
+    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+    setTimeout(() => { stop(); found(text); }, 600);
   };
 
   Promise.all([

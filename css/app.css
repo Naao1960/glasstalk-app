@@ -152,3 +152,5 @@ details.box summary{cursor:pointer}
 .scan-say{position:relative;color:#fff;font-size:16px;text-align:center;margin:0;text-shadow:0 1px 3px #000}
 .scan-say.bad{color:#ffb38a}
 .scan .scan-stop{position:relative;background:#fff;color:#000;border-color:#fff;min-width:160px}
+.scan-frame.ok{border-color:#38d39f;box-shadow:0 0 0 100vmax rgba(0,0,0,.45),0 0 24px 6px rgba(56,211,159,.8)}
+.scan-say.good{color:#38d39f;font-size:22px;font-weight:700}
